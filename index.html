@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>머핀 Gemini 펫 v2.9 (바둥거림 정밀 분리 + 미니 창)</title>
+  <title>머핀 Gemini 펫 v3.0 (바둥거림 2중 출력 완전 해결)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -274,7 +274,7 @@
     .modal-backdrop.open { display: flex; }
 
     .dialog-shell { position: relative; width: 392px; max-width: 94vw; }
-    .settings-shell { position: relative; width: 430px; max-width: 94vw; max-height: 92vh; }
+    .settings-shell { position: relative; width: 438px; max-width: 94vw; max-height: 92vh; }
     .settings-scroll { max-height: calc(92vh - 34px); overflow-y: auto; padding: 12px 16px 14px; }
 
     .field-group { margin-bottom: 12px; }
@@ -282,7 +282,7 @@
     .field-label { font-size: 12px; font-weight: 700; color: #96f8ff; }
     .field-sub { font-size: 11px; color: #91e1f5; margin-top: 4px; line-height: 1.35; }
 
-    /* 바둥거림 분리 옵션 & 미리보기 박스 */
+    /* 바둥거림 분리 옵션 & 체크무늬 미리보기 박스 */
     .grab-slice-box {
       margin-top: 8px;
       padding: 8px 10px;
@@ -309,11 +309,16 @@
       user-select: text;
       -webkit-user-select: text;
     }
+    .grab-preview-info {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #aef7ff;
+    }
     .grab-preview-strip {
       display: flex;
       flex-wrap: wrap;
       gap: 5px;
-      margin-top: 7px;
+      margin-top: 6px;
       padding-top: 6px;
       border-top: 1px dashed rgba(0, 229, 255, 0.3);
     }
@@ -321,15 +326,22 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(0, 229, 255, 0.35);
+      background: rgba(8, 28, 52, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.45);
       border-radius: 3px;
       padding: 2px;
     }
     .grab-thumb canvas {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       display: block;
+      background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.12) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255,255,255,0.12) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.12) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.12) 75%);
+      background-size: 10px 10px;
+      background-position: 0 0, 0 5px, 5px -5px, -5px 0;
     }
     .grab-thumb span {
       font-size: 9.5px;
@@ -378,7 +390,7 @@
 <body class="theme-holo">
 
   <div class="stage-hint" id="stage-hint">
-    ✅ 머핀 웹 에디션 v2.9 (바둥거림 정밀 분리 적용) · 드래그: 바둥바둥 · 더블클릭: 대화 · [미니 창 띄우기]로 다른 탭 위에서 함께하세요!
+    ✅ 머핀 웹 에디션 v3.0 (바둥거림 1마리 정밀 분리 + 흰 몸체 보호) · 드래그: 바둥바둥 · 더블클릭: 대화
   </div>
 
   <!-- 미니 창(PiP) 사용 중일 때 메인 탭에 표시되는 안내 -->
@@ -410,7 +422,7 @@
     <div class="holo-frame">
       <div class="holo-inner">
         <div class="holo-header" id="ctrl-drag-header">
-          <div class="holo-title"><span class="holo-dot"></span>MUFFIN // WEB EDITION v2.9</div>
+          <div class="holo-title"><span class="holo-dot"></span>MUFFIN // WEB EDITION v3.0</div>
           <button type="button" class="holo-close" id="ctrl-close" title="패널 숨기기 (머핀 우클릭으로 다시 열기)">×</button>
         </div>
         <div class="holo-body">
@@ -481,12 +493,12 @@
               <!-- 바둥거림 정밀 분리 & 미리보기 도구 -->
               <div class="grab-slice-box">
                 <div class="field-row" style="margin-bottom: 5px;">
-                  <span class="field-label" style="font-size: 11.5px;">바둥거림 이미지 자르기 방식</span>
+                  <span class="field-label" style="font-size: 11.5px;">바둥거림 이미지 자르기 방식 (v3.0 정밀 분리)</span>
                   <button type="button" class="holo-btn mint" id="btn-reslice-grab" style="padding: 3px 8px; font-size: 11px;">다시 자르기</button>
                 </div>
                 <div class="grid-2">
-                  <button type="button" class="holo-btn" id="btn-slice-auto" style="padding: 5px 6px; font-size: 11px;">자동 본체 분리 (추천)</button>
-                  <button type="button" class="holo-btn" id="btn-slice-grid" style="padding: 5px 6px; font-size: 11px;">격자 칸 수 직접 지정</button>
+                  <button type="button" class="holo-btn" id="btn-slice-auto" style="padding: 5px 6px; font-size: 11px;">자동 줄·본체 분리 (추천)</button>
+                  <button type="button" class="holo-btn" id="btn-slice-grid" style="padding: 5px 6px; font-size: 11px;">격자 칸 수 지정 (4×2)</button>
                 </div>
                 <div class="grid-inputs-row" id="grid-inputs-row" style="display: none;">
                   <span>가로 칸:</span>
@@ -494,6 +506,7 @@
                   <span>× 세로 줄:</span>
                   <input type="number" class="mini-num" id="inp-grab-rows" min="1" max="8" value="2" />
                 </div>
+                <div class="grab-preview-info" id="grab-preview-info" style="display: none;"></div>
                 <div class="grab-preview-strip" id="grab-preview-strip" style="display: none;"></div>
               </div>
             </div>
@@ -562,11 +575,14 @@
       // =================================================================
       // 1. 수정 가능한 설정 변수 (PetConfig)
       // =================================================================
+      const ATLAS_VERSION = 3; // 엔진 버전 (구버전 캐시가 있으면 자동 재분리)
+
       const PetConfig = {
-        // [바둥거림 정밀 분리(2개 겹침 방지) 설정]
-        GrabMainBodyMinRatio: 0.18,   // 가장 큰 머핀 면적의 18% 이상이면 독립된 머핀 본체로 인식
-        GrabEffectAttachRatio: 0.45,  // 본체 크기의 45% 이내 작은 효과선·땀방울만 해당 머핀에 소속
-        GrabAutoSplitWideRatio: 1.65, // 다른 머핀보다 1.65배 이상 넓으면 2개가 붙은 것으로 보고 중앙 분할
+        // [바둥거림 정밀 분리(왼쪽 2중 출력 완전 차단) 설정]
+        GrabMainBodyMinRatio: 0.22,   // 한 줄에서 가장 큰 머핀 면적의 22% 이상이면 독립 머핀 본체로 인식
+        GrabEffectAttachRatio: 0.36,  // 본체 크기의 36% 이내 & 중간 경계 안쪽의 땀방울·효과선만 소속
+        GrabAutoSplitWideRatio: 1.55, // 다른 머핀보다 1.55배 이상 넓으면 2마리가 붙은 것으로 보고 중앙 분할
+        GrabHoleMaxAreaRatio: 0.035,  // 단일 머핀 영역의 3.5% 이하 작은 흰 구멍(손잡이 틈 등)만 투명 처리 (흰 몸체 보호)
         GrabMaxAnalyzeSize: 2048,     // 고해상도 이미지 분석 시 크롬북 속도 보호용 최대 크기(px)
 
         // [항상 위 미니 창(PiP) 기본 크기]
@@ -582,7 +598,7 @@
         MaxNormalizeFactor: 4.50,
 
         // [마우스/터치 잡기 & 바둥거림 설정]
-        GrabAnimationIntervalMs: 85,
+        GrabAnimationIntervalMs: 85,  // 바둥거림 애니메이션 속도(ms) - 숫자가 작을수록 빨라짐
         GrabHoldDelayMs: 150,
         SnapCursorToHandle: true,
         GrabBgColorDist: 52.0,
@@ -617,7 +633,7 @@
         taskbarOnlyMode: false,
         moveSpeed: PetConfig.DefaultMoveSpeed,
         bgTheme: "holo",
-        grabSliceMode: "auto", // "auto" (본체 우선 자동 분리) 또는 "grid" (직접 칸 수 지정)
+        grabSliceMode: "auto", // "auto" (줄 단위 본체 분리) 또는 "grid" (격자 칸 수 지정)
         grabGridCols: 4,
         grabGridRows: 2,
         apiKey: "",
@@ -735,7 +751,7 @@
         localFallbackReply(input) {
           const lower = (input || "").toLowerCase();
           if (lower.includes("안녕") || lower.includes("하이") || lower.includes("반가")) {
-            return "안녕하세요 주인님! 이제 들어 올려도 제가 분신술(?) 쓰지 않고 딱 1마리만 나올 거예요 ★";
+            return "안녕하세요 주인님! 이제 들어 올려도 제 옆에 분신이 안 생기고 딱 1마리만 나와요 ★";
           }
           if (lower.includes("힘들") || lower.includes("피곤") || lower.includes("졸려")) {
             return "공부하느라 고생 많으셨어요! 잠시 스트레칭하고 물 한 잔 드세요~";
@@ -801,7 +817,7 @@
       };
 
       // =================================================================
-      // 4. 정밀 바둥거림 분리 & 전 동작 본체 크기 일관화 엔진
+      // 4. v3.0 줄 단위 정밀 바둥거림 분리 & 크기 일관화 엔진
       // =================================================================
       const SpriteProcessor = {
         distFromWhite(r, g, b) { const dr = 255 - r, dg = 255 - g, db = 255 - b; return Math.sqrt(dr * dr + dg * dg + db * db); },
@@ -984,8 +1000,8 @@
           return this.cropGridToCanvas(grid, pw, cw, ch);
         },
 
-        // --- 바둥거림 이미지 배경 제거 공통 헬퍼 ---
-        cleanGrabRegionToGrid(srcBuf, srcW, sx, sy, cw, ch, isWholeSheet) {
+        // --- 바둥거림 배경 제거 (흰색 몸체 보호 + 작은 손잡이 구멍만 투명 처리) ---
+        cleanGrabRegionToGrid(srcBuf, srcW, sx, sy, cw, ch, estSingleCellArea) {
           const pw = cw + 2, ph = ch + 2, total = pw * ph;
           const grid = new Uint8ClampedArray(total * 4); grid.fill(255);
           for (let y = 0; y < ch; y++) {
@@ -1013,7 +1029,10 @@
             }
           }
 
-          const dynamicHoleMin = isWholeSheet ? 80 : Math.max(40, ((cw * ch) / 550) | 0);
+          // 손잡이 안쪽 같은 작은 순백 구멍만 제거하고, 머핀의 흰색 몸체(면적이 큼)는 100% 보존!
+          const refArea = Math.max(2500, estSingleCellArea || (ch * ch));
+          const dynamicHoleMin = Math.max(24, Math.round(refArea * 0.0006));
+          const dynamicHoleMax = Math.max(320, Math.round(refArea * PetConfig.GrabHoleMaxAreaRatio));
           const holeSeen = new Uint8Array(total);
           for (let y = 1; y <= ch; y++) {
             for (let x = 1; x <= cw; x++) {
@@ -1036,7 +1055,7 @@
                     }
                   }
                 }
-                if (hTail >= dynamicHoleMin && sumDist / hTail <= 32.0 && sumSat / hTail <= 18.0) {
+                if (hTail >= dynamicHoleMin && hTail <= dynamicHoleMax && sumDist / hTail <= 24.0 && sumSat / hTail <= 16.0) {
                   for (let i = 0; i < hTail; i++) { const pIdx = queue[i] * 4; grid[pIdx] = 0; grid[pIdx + 1] = 0; grid[pIdx + 2] = 0; grid[pIdx + 3] = 0; }
                 }
               }
@@ -1069,7 +1088,7 @@
           return { grid, pw, ph, cw, ch };
         },
 
-        // --- 바둥거림 추출 진입점 (자동 분리 / 직접 격자 지정) ---
+        // --- 바둥거림 추출 진입점 ---
         extractRawGrabFrames(grabImg, options = {}) {
           if (!grabImg) return null;
           const mode = options.mode || "auto";
@@ -1083,16 +1102,55 @@
           return this.extractRawGrabFramesAuto(buf, w, h);
         },
 
-        // --- 방식 A: 지능형 본체 우선 자동 분리 (2마리 겹침 방지 핵심 로직) ---
+        // --- 1단계: 가로 줄(Row) 대역 정밀 감지 ---
+        detectHorizontalRowBands(buf, w, h) {
+          const minRowPixels = Math.max(4, Math.floor(w * 0.005));
+          const minBandHeight = Math.max(20, Math.floor(h * 0.12));
+          const bands = [];
+          let inBand = false, startY = 0;
+
+          for (let y = 0; y < h; y++) {
+            let cnt = 0;
+            const rowOff = y * w * 4;
+            for (let x = 0; x < w; x++) {
+              const idx = rowOff + x * 4;
+              if (!this.isGrabWhiteBg(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3])) cnt++;
+            }
+            const hasContent = cnt >= minRowPixels;
+            if (hasContent && !inBand) {
+              inBand = true; startY = y;
+            } else if (!hasContent && inBand) {
+              inBand = false;
+              if (y - startY >= minBandHeight) bands.push([startY, y - 1]);
+            }
+          }
+          if (inBand && h - startY >= minBandHeight) bands.push([startY, h - 1]);
+          return bands.length > 0 ? bands : [[0, h - 1]];
+        },
+
+        // --- 방식 A: 줄 단위 독립 분리 + 중간 경계 차단 (2중 출력 원천 차단) ---
         extractRawGrabFramesAuto(buf, w, h) {
-          const { grid, pw, ph, cw, ch } = this.cleanGrabRegionToGrid(buf, w, 0, 0, w, h, true);
+          const rowBands = this.detectHorizontalRowBands(buf, w, h);
+          const allFrames = [];
+          for (const [y0, y1] of rowBands) {
+            const padY0 = Math.max(0, y0 - 2);
+            const padY1 = Math.min(h - 1, y1 + 2);
+            const rowFrames = this.extractSingleRowGrabFrames(buf, w, padY0, padY1 - padY0 + 1);
+            if (rowFrames && rowFrames.length > 0) allFrames.push(...rowFrames);
+          }
+          return allFrames.length > 0 ? allFrames : null;
+        },
+
+        extractSingleRowGrabFrames(buf, w, sy, rh) {
+          const estCellArea = rh * rh;
+          const { grid, pw, ph, cw, ch } = this.cleanGrabRegionToGrid(buf, w, 0, sy, w, rh, estCellArea);
           const total = pw * ph;
           const compIds = new Int32Array(total);
           const queue = new Int32Array(total);
           const comps = [];
           let nextId = 1;
 
-          // 1단계: 모든 연결된 그림 덩어리(Connected Components) 탐지
+          // 연결 덩어리(Connected Components) 탐지
           for (let y = 1; y <= ch; y++) {
             for (let x = 1; x <= cw; x++) {
               const startPos = y * pw + x;
@@ -1129,13 +1187,12 @@
               }
             }
           }
-
           if (comps.length === 0) return null;
 
-          // 2단계: 큰 덩어리(머핀 본체)와 작은 덩어리(땀방울·효과선) 구분
+          // 큰 덩어리(머핀 본체) vs 작은 덩어리(땀방울·움직임선·워터마크) 분류
           let maxArea = 0;
           for (const c of comps) if (c.area > maxArea) maxArea = c.area;
-          const bodyThreshold = Math.max(40, maxArea * PetConfig.GrabMainBodyMinRatio);
+          const bodyThreshold = Math.max(50, maxArea * PetConfig.GrabMainBodyMinRatio);
 
           let mainComps = comps.filter((c) => c.area >= bodyThreshold);
           let smallComps = comps.filter((c) => c.area < bodyThreshold);
@@ -1145,46 +1202,36 @@
             smallComps = comps.slice(1);
           }
 
-          // 단일 머핀의 기준 가로·세로 크기 계산 (하위 30% 분위수 사용해 2개 붙은 덩어리에 흔들리지 않게 함)
           const sortedW = mainComps.map((c) => c.maxX - c.minX + 1).sort((a, b) => a - b);
-          const sortedH = mainComps.map((c) => c.maxY - c.minY + 1).sort((a, b) => a - b);
-          const refIdx = Math.floor(sortedW.length * 0.3);
-          const refW = sortedW[refIdx] || sortedW[0];
-          const refH = sortedH[refIdx] || sortedH[0];
+          const refW = sortedW[Math.floor(sortedW.length * 0.3)] || sortedW[0];
 
           const tightenBox = (compId, x0, x1, y0, y1) => {
-            let tMinX = x1 + 1, tMaxX = x0 - 1, tMinY = y1 + 1, tMaxY = y0 - 1, count = 0, sx = 0, sy = 0;
+            let tMinX = x1 + 1, tMaxX = x0 - 1, tMinY = y1 + 1, tMaxY = y0 - 1, count = 0, sx = 0, sy2 = 0;
             for (let y = y0; y <= y1; y++) {
               const rowOff = y * pw;
               for (let x = x0; x <= x1; x++) {
                 if (compIds[rowOff + x] === compId) {
-                  count++; sx += x; sy += y;
+                  count++; sx += x; sy2 += y;
                   if (x < tMinX) tMinX = x; if (x > tMaxX) tMaxX = x;
                   if (y < tMinY) tMinY = y; if (y > tMaxY) tMaxY = y;
                 }
               }
             }
             if (count === 0) return null;
-            return { minX: tMinX, maxX: tMaxX, minY: tMinY, maxY: tMaxY, cx: sx / count, cy: sy / count, count };
+            return { minX: tMinX, maxX: tMaxX, minY: tMinY, maxY: tMaxY, cx: sx / count, cy: sy2 / count, count };
           };
 
-          // 3단계: 혹시 2마리가 선으로 이어져 폭이 비정상적으로 넓은 본체가 있으면 중앙 틈새로 자동 분할
+          // 혹시 두 머핀이 선으로 이어져 비정상적으로 넓으면 중앙 틈새에서 분할
           const clusters = [];
-          const splitIfMerged = (compId, x0, x1, y0, y1, depth) => {
+          const splitIfWide = (compId, x0, x1, y0, y1, depth) => {
             const box = tightenBox(compId, x0, x1, y0, y1);
-            if (!box || box.count < 25) return;
+            if (!box || box.count < 30) return;
             const bw = box.maxX - box.minX + 1;
             const bh = box.maxY - box.minY + 1;
-
             const isTooWide = depth < 3 && (
-              (mainComps.length >= 2 && bw >= refW * PetConfig.GrabAutoSplitWideRatio && bw > bh * 1.2) ||
-              (mainComps.length === 1 && bw > bh * 1.75)
+              (mainComps.length >= 2 && bw >= refW * PetConfig.GrabAutoSplitWideRatio && bw > bh * 1.15) ||
+              (mainComps.length === 1 && bw > bh * 1.65)
             );
-            const isTooTall = depth < 3 && !isTooWide && (
-              (mainComps.length >= 2 && bh >= refH * PetConfig.GrabAutoSplitWideRatio && bh > bw * 1.2) ||
-              (mainComps.length === 1 && bh > bw * 1.75)
-            );
-
             if (isTooWide) {
               const s0 = Math.floor(box.minX + bw * 0.3);
               const s1 = Math.floor(box.minX + bw * 0.7);
@@ -1194,25 +1241,10 @@
                 for (let y = box.minY; y <= box.maxY; y++) if (compIds[y * pw + x] === compId) cnt++;
                 if (cnt < bestCnt) { bestCnt = cnt; bestX = x; }
               }
-              splitIfMerged(compId, box.minX, bestX, box.minY, box.maxY, depth + 1);
-              splitIfMerged(compId, bestX + 1, box.maxX, box.minY, box.maxY, depth + 1);
+              splitIfWide(compId, box.minX, bestX, box.minY, box.maxY, depth + 1);
+              splitIfWide(compId, bestX + 1, box.maxX, box.minY, box.maxY, depth + 1);
               return;
             }
-
-            if (isTooTall) {
-              const s0 = Math.floor(box.minY + bh * 0.3);
-              const s1 = Math.floor(box.minY + bh * 0.7);
-              let bestY = ((s0 + s1) / 2) | 0, bestCnt = Infinity;
-              for (let y = s0; y <= s1; y++) {
-                let cnt = 0; const rowOff = y * pw;
-                for (let x = box.minX; x <= box.maxX; x++) if (compIds[rowOff + x] === compId) cnt++;
-                if (cnt < bestCnt) { bestCnt = cnt; bestY = y; }
-              }
-              splitIfMerged(compId, box.minX, box.maxX, box.minY, bestY, depth + 1);
-              splitIfMerged(compId, box.minX, box.maxX, bestY + 1, box.maxY, depth + 1);
-              return;
-            }
-
             clusters.push({
               mainCompId: compId,
               clipMinX: box.minX, clipMaxX: box.maxX, clipMinY: box.minY, clipMaxY: box.maxY,
@@ -1222,15 +1254,21 @@
             });
           };
 
-          for (const mc of mainComps) {
-            splitIfMerged(mc.id, mc.minX, mc.maxX, mc.minY, mc.maxY, 0);
-          }
+          for (const mc of mainComps) splitIfWide(mc.id, mc.minX, mc.maxX, mc.minY, mc.maxY, 0);
           if (clusters.length === 0) return null;
 
-          // 4단계: 작은 효과선·땀방울만 가장 가까운 머핀 1마리에게 소속시키기 (본체끼리는 절대 합치지 않음)
+          // 왼쪽 → 오른쪽 정렬 후, 인접 머핀 사이의 중간 경계(leftLimit ~ rightLimit) 확정
+          clusters.sort((a, b) => a.cx - b.cx);
+          for (let i = 0; i < clusters.length; i++) {
+            clusters[i].leftLimit = i === 0 ? 0 : (clusters[i - 1].clipMaxX + clusters[i].clipMinX) * 0.5;
+            clusters[i].rightLimit = i === clusters.length - 1 ? cw + 2 : (clusters[i].clipMaxX + clusters[i + 1].clipMinX) * 0.5;
+          }
+
+          // 작은 효과선·땀방울은 중간 경계선 안쪽의 가장 가까운 머핀 1마리에게만 소속 (옆 머핀 침범 원천 차단)
           for (const sc of smallComps) {
             let bestCluster = null, bestDist = Infinity;
             for (const cl of clusters) {
+              if (sc.cx < cl.leftLimit || sc.cx > cl.rightLimit) continue;
               const dx = Math.max(0, Math.max(sc.minX - cl.clipMaxX, cl.clipMinX - sc.maxX));
               const dy = Math.max(0, Math.max(sc.minY - cl.clipMaxY, cl.clipMinY - sc.maxY));
               const dist = Math.hypot(dx, dy);
@@ -1245,30 +1283,9 @@
             }
           }
 
-          // 5단계: 위줄 → 아래줄, 왼쪽 → 오른쪽 자연스러운 애니메이션 순서로 정렬
-          const avgBodyH = clusters.reduce((s, cl) => s + cl.bodyH, 0) / clusters.length;
-          clusters.sort((a, b) => a.cy - b.cy);
-          const rowsOrdered = [];
-          for (const cl of clusters) {
-            let placed = false;
-            for (const row of rowsOrdered) {
-              if (Math.abs(cl.cy - row.avgCy) <= avgBodyH * 0.55) {
-                row.items.push(cl);
-                row.avgCy = row.items.reduce((s, item) => s + item.cy, 0) / row.items.length;
-                placed = true; break;
-              }
-            }
-            if (!placed) rowsOrdered.push({ avgCy: cl.cy, items: [cl] });
-          }
-          const orderedClusters = [];
-          for (const row of rowsOrdered) {
-            row.items.sort((a, b) => a.cx - b.cx);
-            orderedClusters.push(...row.items);
-          }
-
-          // 6단계: 각 머핀 소속 픽셀만 마스크 복사 (옆 칸 머핀이 절대 딸려 들어오지 않음!)
+          // 각 머핀 소속 픽셀만 마스크 복사 (옆 칸 머핀 픽셀이 단 1px도 들어올 수 없음)
           const frames = [];
-          for (const cl of orderedClusters) {
+          for (const cl of clusters) {
             const outW = cl.renderMaxX - cl.renderMinX + 1;
             const outH = cl.renderMaxY - cl.renderMinY + 1;
             if (outW < 6 || outH < 6) continue;
@@ -1300,11 +1317,10 @@
             ctx.putImageData(imgData, 0, 0);
             frames.push(outCanvas);
           }
-
-          return frames.length > 0 ? frames : null;
+          return frames;
         },
 
-        // --- 방식 B: 사용자가 지정한 가로×세로 칸 수로 정밀 분할 ---
+        // --- 방식 B: 줄마다 독립 수직 분할 + 칸 내 1마리 강제 격리 (Grid 모드) ---
         findCleanestHorizontalCut(buf, w, h, yMin, yMax) {
           const minY = Math.max(1, yMin), maxY = Math.min(h - 2, yMax);
           let bestY = ((minY + maxY) / 2) | 0, bestCount = Infinity;
@@ -1318,12 +1334,12 @@
           }
           return bestY;
         },
-        findCleanestVerticalCut(buf, w, h, xMin, xMax) {
+        findCleanestVerticalCutInBand(buf, w, y0, y1, xMin, xMax) {
           const minX = Math.max(1, xMin), maxX = Math.min(w - 2, xMax);
           let bestX = ((minX + maxX) / 2) | 0, bestCount = Infinity;
           for (let x = minX; x <= maxX; x++) {
             let count = 0;
-            for (let y = 0; y < h; y++) {
+            for (let y = y0; y < y1; y++) {
               const idx = (y * w + x) * 4;
               if (!this.isGrabWhiteBg(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3])) count++;
             }
@@ -1331,32 +1347,111 @@
           }
           return bestX;
         },
+        isolateSingleBodyInCell(cleaned) {
+          const { grid, pw, ph, cw, ch } = cleaned;
+          const total = pw * ph;
+          const compIds = new Int32Array(total);
+          const queue = new Int32Array(total);
+          const comps = [];
+          let nextId = 1;
+
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const startPos = y * pw + x;
+              if (grid[startPos * 4 + 3] > 0 && compIds[startPos] === 0) {
+                const id = nextId++;
+                let head = 0, tail = 0;
+                compIds[startPos] = id; queue[tail++] = startPos;
+                let area = 0, minX = x, maxX = x, minY = y, maxY = y, sumX = 0, sumY = 0;
+                while (head < tail) {
+                  const cur = queue[head++];
+                  const cx = cur % pw, cy = (cur / pw) | 0;
+                  area++; sumX += cx; sumY += cy;
+                  if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+                  if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+                  for (let oy = -1; oy <= 1; oy++) {
+                    const ny = cy + oy; if (ny < 1 || ny > ch) continue;
+                    for (let ox = -1; ox <= 1; ox++) {
+                      if (ox === 0 && oy === 0) continue;
+                      const nx = cx + ox; if (nx < 1 || nx > cw) continue;
+                      const nPos = ny * pw + nx;
+                      if (compIds[nPos] === 0 && grid[nPos * 4 + 3] > 0) { compIds[nPos] = id; queue[tail++] = nPos; }
+                    }
+                  }
+                }
+                if (area >= PetConfig.MinNoisePixels) {
+                  comps.push({ id, area, minX, maxX, minY, maxY, cx: sumX / area, cy: sumY / area });
+                }
+              }
+            }
+          }
+          if (comps.length === 0) return null;
+
+          // 칸 중앙에 가깝고 가장 큰 1개만 메인 머핀으로 선택
+          let mainComp = comps[0], bestScore = -1;
+          for (const c of comps) {
+            const centerDistRatio = Math.abs(c.cx - cw * 0.5) / Math.max(1, cw * 0.5);
+            const score = c.area * (1.0 - 0.35 * centerDistRatio);
+            if (score > bestScore) { bestScore = score; mainComp = c; }
+          }
+
+          const bodyW = mainComp.maxX - mainComp.minX + 1;
+          const bodyH = mainComp.maxY - mainComp.minY + 1;
+          const keepIds = new Set([mainComp.id]);
+
+          // 왼쪽/오른쪽 칸 경계에 닿아 있는 옆 머핀 조각은 제외하고, 가까운 땀방울·효과선만 유지
+          for (const c of comps) {
+            if (c.id === mainComp.id) continue;
+            if (c.area >= mainComp.area * 0.28) continue;
+            if (c.minX <= 2 || c.maxX >= cw - 1) continue;
+            const dx = Math.max(0, Math.max(c.minX - mainComp.maxX, mainComp.minX - c.maxX));
+            const dy = Math.max(0, Math.max(c.minY - mainComp.maxY, mainComp.minY - c.maxY));
+            if (Math.hypot(dx, dy) <= Math.max(bodyW, bodyH) * PetConfig.GrabEffectAttachRatio) {
+              keepIds.add(c.id);
+            }
+          }
+
+          for (let y = 1; y <= ch; y++) {
+            const rowOff = y * pw;
+            for (let x = 1; x <= cw; x++) {
+              const pos = rowOff + x;
+              if (grid[pos * 4 + 3] > 0 && !keepIds.has(compIds[pos])) {
+                const idx = pos * 4;
+                grid[idx] = 0; grid[idx + 1] = 0; grid[idx + 2] = 0; grid[idx + 3] = 0;
+              }
+            }
+          }
+          return this.cropGridToCanvas(grid, pw, cw, ch);
+        },
         extractRawGrabFramesGrid(buf, w, h, cols, rows) {
           const yBounds = [0];
-          const marginY = Math.max(4, Math.floor((h / rows) * 0.12));
+          const marginY = Math.max(4, Math.floor((h / rows) * 0.14));
           for (let r = 1; r < rows; r++) {
             const target = Math.round((h * r) / rows);
             yBounds.push(this.findCleanestHorizontalCut(buf, w, h, target - marginY, target + marginY));
           }
           yBounds.push(h);
 
-          const xBounds = [0];
-          const marginX = Math.max(4, Math.floor((w / cols) * 0.12));
-          for (let c = 1; c < cols; c++) {
-            const target = Math.round((w * c) / cols);
-            xBounds.push(this.findCleanestVerticalCut(buf, w, h, target - marginX, target + marginX));
-          }
-          xBounds.push(w);
-
           const frames = [];
+          const marginX = Math.max(4, Math.floor((w / cols) * 0.14));
           for (let r = 0; r < rows; r++) {
-            const y0 = yBounds[r], ch = yBounds[r + 1] - y0;
+            const y0 = yBounds[r], y1 = yBounds[r + 1], ch = y1 - y0;
+            if (ch < 12) continue;
+
+            // 각 줄마다 독립적으로 가장 깨끗한 세로 절단선 탐색
+            const xBounds = [0];
+            for (let c = 1; c < cols; c++) {
+              const target = Math.round((w * c) / cols);
+              xBounds.push(this.findCleanestVerticalCutInBand(buf, w, y0, y1, target - marginX, target + marginX));
+            }
+            xBounds.push(w);
+
             for (let c = 0; c < cols; c++) {
               const x0 = xBounds[c], cw = xBounds[c + 1] - x0;
-              if (cw < 12 || ch < 12) continue;
-              const cleaned = this.cleanGrabRegionToGrid(buf, w, x0, y0, cw, ch, false);
-              const cropped = this.cropGridToCanvas(cleaned.grid, cleaned.pw, cleaned.cw, cleaned.ch);
-              if (cropped && cropped.width >= 10 && cropped.height >= 10) frames.push(cropped);
+              if (cw < 12) continue;
+              const cleaned = this.cleanGrabRegionToGrid(buf, w, x0, y0, cw, ch, cw * ch);
+              const isolated = this.isolateSingleBodyInCell(cleaned);
+              if (isolated && isolated.width >= 10 && isolated.height >= 10) frames.push(isolated);
             }
           }
           return frames.length > 0 ? frames : null;
@@ -1561,6 +1656,7 @@
           if (grabIndices.length > 0) frameMap.grab = grabIndices;
 
           return {
+            atlasVersion: ATLAS_VERSION,
             atlasDataUrl: atlasCanvas.toDataURL("image/png"),
             cols, canvasW, canvasH, layout, frameMap,
             mainRowCount: rowFrameIndices.length, grabFrameCount: grabIndices.length
@@ -1936,7 +2032,7 @@
 
           const styleEl = document.querySelector("style");
           if (styleEl) pipWindow.document.head.appendChild(styleEl.cloneNode(true));
-          pipWindow.document.title = "머핀 미니 창 v2.9";
+          pipWindow.document.title = "머핀 미니 창 v3.0";
           pipWindow.document.body.className = document.body.className;
 
           pipWindow.document.body.appendChild(petWrap);
@@ -2094,7 +2190,7 @@
       $("btn-settings").addEventListener("click", () => openSettingsModal());
 
       // =================================================================
-      // 8. AI 대화 모달 & 설정 모달 (바둥거림 미리보기 포함)
+      // 8. AI 대화 모달 & 설정 모달 (바둥거림 썸네일 미리보기 포함)
       // =================================================================
       function openChatModal() {
         chatModal.classList.add("open");
@@ -2149,17 +2245,23 @@
       // 잘린 바둥거림 프레임 미리보기 썸네일 렌더링
       function renderGrabPreview() {
         const strip = $("grab-preview-strip");
+        const info = $("grab-preview-info");
         strip.innerHTML = "";
         if (!atlasImg || !atlasMeta || !atlasMeta.frameMap || !atlasMeta.frameMap.grab || atlasMeta.frameMap.grab.length === 0) {
           strip.style.display = "none";
+          info.style.display = "none";
           return;
         }
+        const grabList = atlasMeta.frameMap.grab;
+        info.textContent = `분리 결과: 총 ${grabList.length}장 (각 번호에 머핀 1마리씩만 들어갔는지 확인해 보세요!)`;
+        info.style.display = "block";
         strip.style.display = "flex";
-        atlasMeta.frameMap.grab.forEach((atlasIdx, i) => {
+
+        grabList.forEach((atlasIdx, i) => {
           const wrap = document.createElement("div");
           wrap.className = "grab-thumb";
           const c = document.createElement("canvas");
-          c.width = 42; c.height = 42;
+          c.width = 44; c.height = 44;
           const ctx = c.getContext("2d");
           const col = atlasIdx % atlasMeta.cols;
           const row = (atlasIdx / atlasMeta.cols) | 0;
@@ -2169,7 +2271,7 @@
           ctx.drawImage(
             atlasImg,
             col * atlasMeta.canvasW, row * atlasMeta.canvasH, atlasMeta.canvasW, atlasMeta.canvasH,
-            (42 - dw) / 2, (42 - dh) / 2, dw, dh
+            (44 - dw) / 2, (44 - dh) / 2, dw, dh
           );
           const lbl = document.createElement("span");
           lbl.textContent = `#${i + 1}`;
@@ -2195,7 +2297,6 @@
         $("btn-mode-free").textContent = `${!tb ? "▶ " : ""}화면 전체 이동`;
         $("btn-mode-bottom").textContent = `${tb ? "▶ " : ""}화면 하단 위만`;
 
-        // 바둥거림 분리 방식 UI 동기화
         const isGrid = settings.grabSliceMode === "grid";
         $("btn-slice-auto").classList.toggle("selected", !isGrid);
         $("btn-slice-grid").classList.toggle("selected", isGrid);
@@ -2210,7 +2311,7 @@
 
         if (atlasMeta) {
           const grabText = atlasMeta.grabFrameCount > 0 ? ` + 바둥거림 ${atlasMeta.grabFrameCount}프레임` : "";
-          $("sprite-status").textContent = `적용됨: 기본 ${atlasMeta.mainRowCount}개 동작${grabText} (본체 크기 일관화 완료)`;
+          $("sprite-status").textContent = `적용됨: 기본 ${atlasMeta.mainRowCount}개 동작${grabText} (v3.0 정밀 분리 완료)`;
         } else {
           $("sprite-status").textContent = "현재: 기본 도형 머핀 (이미지를 올리면 브라우저에 자동 저장됩니다)";
         }
@@ -2287,17 +2388,17 @@
 
         const modeName = grabOptions.mode === "grid"
           ? `격자(${grabOptions.cols}×${grabOptions.rows})`
-          : "자동 본체 분리";
+          : "자동 줄·본체 분리";
         showSettingsAlert(
-          `완료! [${modeName}] 방식으로 바둥거림 ${builtAtlas.grabFrameCount}프레임을 깔끔하게 분리했습니다.\n위 미리보기에서 1칸당 1마리씩 잘렸는지 확인해 보세요 ★`,
+          `완료! [${modeName}] 방식으로 바둥거림 ${builtAtlas.grabFrameCount}프레임을 깔끔하게 분리했습니다.\n위 미리보기(#1~#${builtAtlas.grabFrameCount})에서 1마리씩만 잘렸는지 확인해 보세요 ★`,
           false
         );
-        say("바둥거림 이미지 정밀 분리 완료! 이제 들어 올려도 딱 1마리만 나와요 ★", 4500);
+        say("v3.0 정밀 분리 완료! 이제 들어 올려도 옆에 분신이 안 생겨요 ★", 4500);
       }
 
       async function handleSpriteUpload(kind, file) {
         if (!file) return;
-        showSettingsAlert("이미지 정밀 분석 및 본체 분리 처리 중... 잠시만 기다려 주세요!", false);
+        showSettingsAlert("이미지 정밀 분석 및 줄 단위 본체 분리 중... 잠시만 기다려 주세요!", false);
         try {
           const dataUrl = await readFileAsDataUrl(file);
           const storedRaw = (await StorageHelper.get("rawImages")) || {};
@@ -2317,7 +2418,7 @@
       }
 
       $("btn-reslice-grab").addEventListener("click", async () => {
-        showSettingsAlert("저장된 바둥거림 이미지를 새 방식으로 다시 자르는 중...", false);
+        showSettingsAlert("저장된 바둥거림 이미지를 v3.0 방식으로 다시 자르는 중...", false);
         try {
           const storedRaw = (await StorageHelper.get("rawImages")) || {};
           const rawImages = { ...storedRaw, ...memoryRawImages };
@@ -2366,7 +2467,7 @@
       });
 
       // =================================================================
-      // 9. 앱 시작 초기화
+      // 9. 앱 시작 초기화 (구버전 아틀라스 감지 시 v3.0으로 자동 재분리)
       // =================================================================
       async function applyAtlas(newAtlas) {
         if (!newAtlas || !newAtlas.atlasDataUrl) { atlasMeta = null; atlasImg = null; updateDisplaySize(); return; }
@@ -2389,7 +2490,32 @@
         applyBackgroundTheme();
         applyHoloOpacity();
         refreshAiBadge();
-        if (savedAtlas) await applyAtlas(savedAtlas); else updateDisplaySize();
+
+        let autoUpgraded = false;
+        if (savedAtlas && savedAtlas.atlasVersion === ATLAS_VERSION) {
+          await applyAtlas(savedAtlas);
+        } else if (memoryRawImages && memoryRawImages.mainDataUrl) {
+          try {
+            const rebuilt = await SpriteProcessor.buildUnifiedAtlas(
+              memoryRawImages.mainDataUrl,
+              memoryRawImages.grabDataUrl || null,
+              {
+                mode: settings.grabSliceMode || "auto",
+                cols: settings.grabGridCols || 4,
+                rows: settings.grabGridRows || 2
+              }
+            );
+            await StorageHelper.set("atlas", rebuilt);
+            await applyAtlas(rebuilt);
+            autoUpgraded = true;
+          } catch (_) {
+            if (savedAtlas) await applyAtlas(savedAtlas); else updateDisplaySize();
+          }
+        } else if (savedAtlas) {
+          await applyAtlas(savedAtlas);
+        } else {
+          updateDisplaySize();
+        }
 
         petX = Math.max(20, window.innerWidth / 2 - displayW / 2);
         petY = settings.taskbarOnlyMode ? getFloorY() : Math.max(40, window.innerHeight / 2 - displayH / 2);
@@ -2400,8 +2526,13 @@
         restartAnimTimer(PetConfig.AnimationIntervalMs);
         setInterval(onBehaviorTick, PetConfig.TickIntervalMs);
 
-        if (atlasMeta) say("v2.9 업데이트 완료! [설정] → [다시 자르기]를 누르면 바둥거림 겹침이 바로 고쳐져요 ★", 5500);
-        else say("v2.9 접속 성공! [설정]에서 머핀 이미지를 등록해 주세요 ★", 5500);
+        if (autoUpgraded) {
+          say("v3.0 자동 업그레이드 완료! 바둥거림 이미지를 1마리씩 새로 깔끔하게 분리했어요 ★", 5500);
+        } else if (atlasMeta) {
+          say("v3.0 준비 완료! 이제 머핀을 들어 올려도 딱 1마리만 바둥거려요 ★", 4800);
+        } else {
+          say("v3.0 접속 성공! [설정]에서 머핀 이미지를 등록해 주세요 ★", 5200);
+        }
       }
 
       init();
