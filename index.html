@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>머핀 Gemini 펫 v2.8 (웹 + 항상 위 미니 창)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 배경 테마 4종 */
+    body.theme-holo {
+      background-color: #051120;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(0, 229, 255, 0.14), transparent 60%),
+        linear-gradient(rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+    body.theme-dark { background: radial-gradient(circle at 50% 40%, #1b2230 0%, #0d1118 100%); }
+    body.theme-pastel { background: linear-gradient(160deg, #eaf7ff 0%, #f5f0ff 55%, #eefaf6 100%); }
+    body.theme-clean { background: #ffffff; }
+
+    /* 상단 안내 배너 */
+    .stage-hint {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      max-width: calc(100vw - 32px);
+      padding: 7px 12px;
+      font-size: 12px;
+      color: #96f8ff;
+      background: rgba(6, 22, 42, 0.72);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 10;
+      line-height: 1.4;
+    }
+    body.theme-pastel .stage-hint,
+    body.theme-clean .stage-hint {
+      color: #165268;
+      background: rgba(255, 255, 255, 0.88);
+      border-color: rgba(0, 165, 205, 0.45);
+    }
+
+    /* 미니 창 활성화 시 메인 탭 안내 박스 */
+    .pip-placeholder {
+      position: fixed;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
+      color: #96f8ff;
+      z-index: 15;
+    }
+    .pip-placeholder.active { display: flex; }
+    body.theme-pastel .pip-placeholder,
+    body.theme-clean .pip-placeholder { color: #165268; }
+
+    /* 미니 창(PiP) 내부 하단 컨트롤 바 */
+    .pip-bar {
+      position: fixed;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px;
+      background: rgba(6, 22, 42, 0.88);
+      border: 1px solid rgba(0, 229, 255, 0.65);
+      border-radius: 6px;
+      z-index: 50;
+    }
+    .pip-input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      background: #041224;
+      border: 1px solid rgba(0, 229, 255, 0.6);
+      color: #e4fcff;
+      font-size: 12px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .pip-mini-btn {
+      padding: 5px 8px;
+      border: 1px solid rgba(0, 229, 255, 0.75);
+      background: rgba(6, 28, 52, 0.92);
+      color: #e4fcff;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 3px;
+    }
+    .pip-mini-btn:hover { background: rgba(0, 229, 255, 0.3); }
+    .pip-mini-btn.mint { border-color: rgba(0, 255, 195, 0.8); }
+
+    /* 머핀 본체 영역 */
+    .pet-wrap {
+      position: fixed;
+      cursor: grab;
+      touch-action: none;
+      will-change: left, top;
+      z-index: 20;
+    }
+    .pet-wrap.dragging { cursor: grabbing; }
+
+    /* 반투명 홀로그램 HUD 공통 */
+    .holo-shell {
+      position: fixed;
+      filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.42));
+      z-index: 40;
+    }
+    .holo-frame {
+      padding: 1.5px;
+      background: linear-gradient(135deg, rgba(150, 248, 255, 0.95), rgba(0, 229, 255, 0.65), rgba(150, 248, 255, 0.9));
+      clip-path: polygon(
+        12px 0%, calc(100% - 12px) 0%, 100% 12px,
+        100% calc(100% - 12px), calc(100% - 12px) 100%,
+        12px 100%, 0% calc(100% - 12px), 0% 12px
+      );
+    }
+    .holo-inner {
+      position: relative;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(120, 245, 255, 0.05) 0px,
+          rgba(120, 245, 255, 0.05) 1px,
+          transparent 1px,
+          transparent 4px
+        ),
+        linear-gradient(180deg, #06162a 0%, #0a2644 45%, #051224 100%);
+      color: #e4fcff;
+      clip-path: polygon(
+        11px 0%, calc(100% - 11px) 0%, 100% 11px,
+        100% calc(100% - 11px), calc(100% - 11px) 100%,
+        11px 100%, 0% calc(100% - 11px), 0% 11px
+      );
+      overflow: hidden;
+    }
+    .holo-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 30px;
+      padding: 0 10px 0 12px;
+      background: rgba(0, 210, 255, 0.16);
+      border-bottom: 1px solid rgba(150, 248, 255, 0.65);
+      cursor: move;
+      touch-action: none;
+    }
+    .holo-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #96f8ff;
+    }
+    .holo-dot {
+      width: 6px;
+      height: 6px;
+      background: #96f8ff;
+      box-shadow: 0 0 6px #00e5ff;
+    }
+    .holo-close {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: #96f8ff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .holo-close:hover { background: rgba(0, 229, 255, 0.35); color: #ffffff; }
+    .holo-body { padding: 12px 14px; }
+
+    .holo-btn {
+      padding: 7px 10px;
+      border: 1.2px solid rgba(0, 229, 255, 0.7);
+      background: rgba(6, 24, 46, 0.88);
+      color: #e4fcff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      clip-path: polygon(
+        6px 0%, calc(100% - 6px) 0%, 100% 6px,
+        100% calc(100% - 6px), calc(100% - 6px) 100%,
+        6px 100%, 0% calc(100% - 6px), 0% 6px
+      );
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .holo-btn:hover { background: rgba(0, 229, 255, 0.28); color: #ffffff; }
+    .holo-btn:active { background: rgba(0, 229, 255, 0.45); }
+    .holo-btn.selected { background: rgba(0, 229, 255, 0.4); border-color: #96f8ff; color: #ffffff; }
+    .holo-btn.mint { border-color: rgba(0, 255, 195, 0.78); }
+    .holo-btn.mint:hover { background: rgba(0, 255, 195, 0.26); }
+    .holo-btn.accent { border-color: rgba(180, 140, 255, 0.85); color: #efe3ff; }
+    .holo-btn.accent:hover { background: rgba(160, 110, 255, 0.32); color: #ffffff; }
+    .holo-btn.danger { border-color: rgba(255, 90, 125, 0.8); color: #ffd4de; }
+    .holo-btn.danger:hover { background: rgba(255, 90, 125, 0.3); color: #ffffff; }
+    .holo-btn:disabled { opacity: 0.5; cursor: wait; }
+
+    /* 컨트롤 패널 */
+    .ctrl-panel { width: 300px; right: 18px; bottom: 18px; }
+    .status-line { font-size: 12px; margin-bottom: 4px; color: #e4fcff; }
+    .mood-line { font-size: 12px; margin-bottom: 5px; color: #91e1f5; }
+    .ai-line { font-size: 11.5px; font-weight: 700; margin-bottom: 10px; }
+    .ctrl-btns { display: grid; grid-template-columns: 1fr 1fr 0.85fr; gap: 7px; }
+    .pip-launch-row { margin-top: 7px; display: grid; grid-template-columns: 1fr; }
+
+    /* 말풍선 */
+    .bubble-shell {
+      max-width: 260px;
+      min-width: 170px;
+      cursor: pointer;
+      display: none;
+      z-index: 30;
+    }
+    .bubble-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #96f8ff;
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(0, 229, 255, 0.45);
+    }
+    .bubble-msg {
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: keep-all;
+      color: #e4fcff;
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 10, 22, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .dialog-shell { position: relative; width: 392px; max-width: 94vw; }
+    .settings-shell { position: relative; width: 410px; max-width: 94vw; max-height: 92vh; }
+    .settings-scroll { max-height: calc(92vh - 34px); overflow-y: auto; padding: 12px 16px 14px; }
+
+    .field-group { margin-bottom: 12px; }
+    .field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 6px; }
+    .field-label { font-size: 12px; font-weight: 700; color: #96f8ff; }
+    .field-sub { font-size: 11px; color: #91e1f5; margin-top: 4px; line-height: 1.35; }
+
+    .holo-input {
+      width: 100%;
+      padding: 7px 9px;
+      background: #061a30;
+      border: 1.2px solid rgba(0, 229, 255, 0.65);
+      color: #e4fcff;
+      font-size: 12.5px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .holo-input:focus { border-color: #96f8ff; box-shadow: 0 0 6px rgba(0, 229, 255, 0.35); }
+    .holo-range { width: 100%; accent-color: #00e5ff; cursor: pointer; }
+    .holo-check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #e4fcff; cursor: pointer; margin-top: 4px; }
+    .holo-check input { accent-color: #00e5ff; cursor: pointer; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .btn-stack { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .dialog-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+
+    .alert-box {
+      margin-top: 7px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      background: rgba(0, 229, 255, 0.12);
+      border: 1px solid rgba(0, 229, 255, 0.5);
+      white-space: pre-wrap;
+      display: none;
+    }
+    .alert-box.warn {
+      background: rgba(255, 185, 70, 0.14);
+      border-color: rgba(255, 185, 70, 0.75);
+      color: #ffe3ad;
+    }
+  </style>
+</head>
+<body class="theme-holo">
+
+  <div class="stage-hint" id="stage-hint">
+    ✅ 머핀 웹 에디션 v2.8 작동 중 · 드래그: 바둥바둥 · 더블클릭: 대화 · [미니 창 띄우기]로 다른 탭 위에서 함께하세요!
+  </div>
+
+  <!-- 미니 창(PiP) 사용 중일 때 메인 탭에 표시되는 안내 -->
+  <div class="pip-placeholder" id="pip-placeholder">
+    <div style="font-size: 15px; font-weight: 700;">✨ 머핀이 '항상 위 미니 창'에서 활동 중이에요!</div>
+    <div style="font-size: 12.5px; opacity: 0.85;">이제 다른 탭(구글 문서, 유튜브 등)을 열어도 머핀이 항상 위에 떠 있습니다.<br>(이 탭은 닫지 말고 켜 두세요!)</div>
+    <button type="button" class="holo-btn mint" id="btn-pip-return">원래 창으로 머핀 데려오기</button>
+  </div>
+
+  <!-- 머핀 본체 -->
+  <div class="pet-wrap" id="pet-wrap">
+    <canvas id="pet-canvas"></canvas>
+  </div>
+
+  <!-- 홀로그램 말풍선 -->
+  <div class="holo-shell bubble-shell" id="bubble-shell">
+    <div class="holo-frame">
+      <div class="holo-inner">
+        <div class="holo-body" style="padding: 9px 11px;">
+          <div class="bubble-title"><span class="holo-dot"></span>MUFFIN // TRANSMISSION</div>
+          <div class="bubble-msg" id="bubble-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 홀로그램 컨트롤 패널 -->
+  <div class="holo-shell ctrl-panel" id="ctrl-shell">
+    <div class="holo-frame">
+      <div class="holo-inner">
+        <div class="holo-header" id="ctrl-drag-header">
+          <div class="holo-title"><span class="holo-dot"></span>MUFFIN // WEB EDITION v2.8</div>
+          <button type="button" class="holo-close" id="ctrl-close" title="패널 숨기기 (머핀 우클릭으로 다시 열기)">×</button>
+        </div>
+        <div class="holo-body">
+          <div class="status-line" id="status-line">상태: 자유 탐험 중</div>
+          <div class="mood-line" id="mood-line">기분: 신남 ★</div>
+          <div class="ai-line" id="ai-line">AI: 기본 모드 ([설정]에서 키 연결)</div>
+          <div class="ctrl-btns">
+            <button type="button" class="holo-btn" id="btn-chat">대화하기</button>
+            <button type="button" class="holo-btn mint" id="btn-feed">간식 주기</button>
+            <button type="button" class="holo-btn" id="btn-settings">설정</button>
+          </div>
+          <div class="pip-launch-row">
+            <button type="button" class="holo-btn accent" id="btn-pip">항상 위 미니 창 띄우기 (다른 탭 위)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 대화 모달 -->
+  <div class="modal-backdrop" id="chat-modal">
+    <div class="holo-shell dialog-shell">
+      <div class="holo-frame">
+        <div class="holo-inner">
+          <div class="holo-header" style="cursor: default;">
+            <div class="holo-title"><span class="holo-dot"></span>MUFFIN // AI COMMUNICATION</div>
+            <button type="button" class="holo-close" id="chat-close">×</button>
+          </div>
+          <div class="holo-body">
+            <div class="field-label" style="margin-bottom: 7px;">머핀에게 궁금한 점을 물어보세요 (Enter로 전송):</div>
+            <input type="text" class="holo-input" id="chat-input" placeholder="무엇이든 물어보세요..." />
+            <div class="dialog-footer">
+              <button type="button" class="holo-btn" id="chat-clear">대화 기억 초기화</button>
+              <div style="display: flex; gap: 7px;">
+                <button type="button" class="holo-btn" id="chat-cancel">취소</button>
+                <button type="button" class="holo-btn mint" id="chat-send">질문하기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="holo-shell settings-shell">
+      <div class="holo-frame">
+        <div class="holo-inner">
+          <div class="holo-header" style="cursor: default;">
+            <div class="holo-title"><span class="holo-dot"></span>MUFFIN // SYSTEM SETTINGS</div>
+            <button type="button" class="holo-close" id="set-close-top">×</button>
+          </div>
+          <div class="settings-scroll">
+            <div class="field-group">
+              <div class="field-row">
+                <span class="field-label">머핀 스프라이트 등록 (전 동작 크기 자동 통일)</span>
+                <button type="button" class="holo-btn danger" id="btn-clear-sprites" style="padding: 2px 7px; font-size: 10.5px;">초기화</button>
+              </div>
+              <div class="grid-2">
+                <button type="button" class="holo-btn" id="btn-upload-main">1. 기본 시트 불러오기</button>
+                <button type="button" class="holo-btn mint" id="btn-upload-grab">2. 바둥거림 이미지</button>
+              </div>
+              <input type="file" id="file-main" accept="image/*" style="display: none;" />
+              <input type="file" id="file-grab" accept="image/*" style="display: none;" />
+              <div class="field-sub" id="sprite-status">현재: 기본 도형 머핀 (이미지를 올리면 브라우저에 자동 저장됩니다)</div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-row">
+                <span class="field-label" id="lbl-scale">머핀 크기 조절: 1.5배 (150%)</span>
+                <button type="button" class="holo-btn" id="btn-reset-scale" style="padding: 3px 7px; font-size: 11px;">기본값 1.5배</button>
+              </div>
+              <input type="range" class="holo-range" id="rng-scale" min="5" max="30" step="1" value="15" />
+              <label class="holo-check">
+                <input type="checkbox" id="chk-smooth" checked />
+                부드러운 화질 적용 (해제 시 도트 화질)
+              </label>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label" id="lbl-opacity">홀로그램 창 선명도(불투명도): 88%</div>
+              <input type="range" class="holo-range" id="rng-opacity" min="55" max="98" step="1" value="88" />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label" id="lbl-mode" style="margin-bottom: 5px;">이동 영역 모드: 화면 전체 자유 이동</div>
+              <div class="grid-2">
+                <button type="button" class="holo-btn" id="btn-mode-free">화면 전체 이동</button>
+                <button type="button" class="holo-btn mint" id="btn-mode-bottom">화면 하단 위만</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label" style="margin-bottom: 5px;">배경 테마 선택</div>
+              <div class="grid-4" id="bg-theme-btns">
+                <button type="button" class="holo-btn" data-theme="holo">홀로그램</button>
+                <button type="button" class="holo-btn" data-theme="dark">다크</button>
+                <button type="button" class="holo-btn" data-theme="pastel">파스텔</button>
+                <button type="button" class="holo-btn" data-theme="clean">화이트</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label" id="lbl-speed">머핀 이동 속도: 4</div>
+              <input type="range" class="holo-range" id="rng-speed" min="1" max="12" step="1" value="4" />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label" style="margin-bottom: 5px;">Gemini API 키 (내 브라우저에만 안전하게 저장됨):</div>
+              <input type="password" class="holo-input" id="inp-apikey" placeholder="AIza 또는 AQ. 로 시작하는 키 입력" />
+              <div class="btn-stack">
+                <button type="button" class="holo-btn mint" id="btn-test-key">1. API 키 연결 테스트</button>
+                <button type="button" class="holo-btn" id="btn-save-key">2. API 키 저장 및 자동 모드 적용</button>
+              </div>
+              <div class="alert-box" id="set-alert"></div>
+            </div>
+
+            <div class="dialog-footer" style="justify-content: flex-end;">
+              <button type="button" class="holo-btn" id="btn-set-close" style="min-width: 88px;">닫기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =================================================================
+      // 1. 수정 가능한 설정 변수 (PetConfig)
+      // =================================================================
+      const PetConfig = {
+        // [항상 위 미니 창(PiP) 기본 크기]
+        PipDefaultWidth: 340,
+        PipDefaultHeight: 340,
+        PipBottomBarReservePx: 48,
+
+        // [전 동작 본체 크기 일관화(정규화) 설정]
+        NormalizeEveryFrame: true,
+        GrabSizeAdjust: 1.00,
+        MaxBaseRefMetric: 105.0,
+        MinNormalizeFactor: 0.08,
+        MaxNormalizeFactor: 4.50,
+
+        // [마우스/터치 잡기 & 바둥거림 설정]
+        GrabAnimationIntervalMs: 85,
+        GrabHoldDelayMs: 150,
+        SnapCursorToHandle: true,
+        GrabBgColorDist: 52.0,
+        GrabBgMaxSaturation: 24,
+
+        // [이동 및 애니메이션 설정]
+        DefaultPetScale: 1.5,
+        DefaultMoveSpeed: 4,
+        AnimationIntervalMs: 120,
+        TickIntervalMs: 30,
+        TaskbarBottomOffset: 2,
+        TaskbarFallSpeed: 8,
+        DefaultHoloOpacity: 0.88,
+
+        // [배경 제거 정밀도]
+        BgColorDist: 78.0,
+        EdgePeelDist: 138.0,
+        MinNoisePixels: 4,
+        HoleMinPixels: 100,
+        HoleMaxWhiteDist: 30.0,
+        HoleMaxSaturation: 18.0,
+
+        // [Gemini 자동 모델 우선순위]
+        AutoModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+        MaxChatHistoryTurns: 6
+      };
+
+      const DEFAULT_SETTINGS = {
+        petScale: PetConfig.DefaultPetScale,
+        smoothScaling: true,
+        holoOpacity: PetConfig.DefaultHoloOpacity,
+        taskbarOnlyMode: false,
+        moveSpeed: PetConfig.DefaultMoveSpeed,
+        bgTheme: "holo",
+        apiKey: "",
+        activeModel: "자동 선택 대기"
+      };
+
+      // =================================================================
+      // 2. 브라우저 내장 안전 저장소 (IndexedDB + localStorage)
+      // =================================================================
+      const StorageHelper = {
+        dbName: "MuffinPetWebV28DB",
+        storeName: "kv",
+        dbPromise: null,
+        memoryFallback: {},
+
+        openDb() {
+          if (this.dbPromise) return this.dbPromise;
+          this.dbPromise = new Promise((resolve, reject) => {
+            try {
+              if (!window.indexedDB) { reject(new Error("No IDB")); return; }
+              const req = indexedDB.open(this.dbName, 1);
+              req.onupgradeneeded = () => {
+                if (!req.result.objectStoreNames.contains(this.storeName)) {
+                  req.result.createObjectStore(this.storeName);
+                }
+              };
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            } catch (e) { reject(e); }
+          });
+          return this.dbPromise;
+        },
+
+        async get(key) {
+          try {
+            const db = await this.openDb();
+            const val = await new Promise((resolve, reject) => {
+              const req = db.transaction(this.storeName, "readonly").objectStore(this.storeName).get(key);
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            if (val !== undefined) return val;
+          } catch (_) {}
+          try {
+            const raw = localStorage.getItem("muffin_web_v28_" + key);
+            if (raw) return JSON.parse(raw);
+          } catch (_) {}
+          return this.memoryFallback[key];
+        },
+
+        async set(key, value) {
+          this.memoryFallback[key] = value;
+          try {
+            const db = await this.openDb();
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction(this.storeName, "readwrite");
+              tx.objectStore(this.storeName).put(value, key);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+            return true;
+          } catch (_) {}
+          try {
+            localStorage.setItem("muffin_web_v28_" + key, JSON.stringify(value));
+            return true;
+          } catch (_) { return false; }
+        },
+
+        async remove(key) {
+          delete this.memoryFallback[key];
+          try {
+            const db = await this.openDb();
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction(this.storeName, "readwrite");
+              tx.objectStore(this.storeName).delete(key);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+          } catch (_) {}
+          try { localStorage.removeItem("muffin_web_v28_" + key); } catch (_) {}
+        }
+      };
+
+      // =================================================================
+      // 3. Gemini 자동 통신 클라이언트
+      // =================================================================
+      const GeminiClient = {
+        systemPrompt:
+          "너는 크롬북 화면을 자유롭게 누비는 다정하고 똑똑한 로봇 펫 '머핀'이야. " +
+          "사용자의 질문에 정확하고 친절하게 한국어로 대답해 줘. " +
+          "말풍선에 읽기 좋게 1~3문장으로 핵심만 간결하게 답하고, 마크다운 기호(** 등)는 쓰지 마.",
+
+        buildPayload(userQuestion, history, useHistory) {
+          const contents = [];
+          if (useHistory && Array.isArray(history)) {
+            for (const item of history) contents.push({ role: item.role, parts: [{ text: item.text }] });
+          }
+          contents.push({ role: "user", parts: [{ text: userQuestion }] });
+          return { systemInstruction: { parts: [{ text: this.systemPrompt }] }, contents };
+        },
+
+        extractText(json) {
+          if (!json || !Array.isArray(json.candidates)) return "";
+          const parts = [];
+          for (const cand of json.candidates) {
+            const contentParts = cand && cand.content && cand.content.parts;
+            if (!Array.isArray(contentParts)) continue;
+            for (const p of contentParts) {
+              if (typeof p.text === "string" && p.text.trim()) parts.push(p.text.trim());
+            }
+          }
+          return parts.join("\n").trim();
+        },
+
+        localFallbackReply(input) {
+          const lower = (input || "").toLowerCase();
+          if (lower.includes("안녕") || lower.includes("하이") || lower.includes("반가")) {
+            return "안녕하세요 주인님! 웹 주소로 들어오니 훨씬 부드럽고 빠르네요 ★";
+          }
+          if (lower.includes("힘들") || lower.includes("피곤") || lower.includes("졸려")) {
+            return "공부하느라 고생 많으셨어요! 잠시 스트레칭하고 물 한 잔 드세요~";
+          }
+          if (lower.includes("고마") || lower.includes("최고") || lower.includes("귀여")) {
+            return "에헤헤, 칭찬해 주셔서 홀로그램 출력이 200% 올라갔어요! ♥";
+          }
+          return `'${input}'에 대해 더 똑똑하게 답해 드리고 싶어요! 메인 창의 [설정]에서 Gemini API 키를 연결해 주세요 ♪`;
+        },
+
+        async sendRequest(apiKey, userQuestion, history, useHistory) {
+          const cleanKey = (apiKey || "").trim();
+          const isVertex = cleanKey.startsWith("AQ.");
+          const templates = isVertex
+            ? [
+                (m, k) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encodeURIComponent(k)}`,
+                (m, k) => `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${m}:generateContent?key=${encodeURIComponent(k)}`
+              ]
+            : [
+                (m, k) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(k)}`
+              ];
+
+          const payload = this.buildPayload(userQuestion, history, useHistory);
+          let firstHttpCode = 0, firstErrorMsg = "";
+
+          for (const buildUrl of templates) {
+            for (const model of PetConfig.AutoModels) {
+              try {
+                const resp = await fetch(buildUrl(model, cleanKey), {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json; charset=utf-8" },
+                  body: JSON.stringify(payload)
+                });
+                if (resp.ok) {
+                  const data = await resp.json();
+                  const extracted = this.extractText(data);
+                  if (extracted) return { ok: true, text: extracted, model };
+                } else {
+                  const errText = await resp.text().catch(() => "");
+                  let serverMsg = "";
+                  try { serverMsg = (JSON.parse(errText).error || {}).message || ""; } catch (_) {}
+                  if (firstHttpCode === 0) { firstHttpCode = resp.status; firstErrorMsg = serverMsg; }
+                  if (resp.status === 400 || resp.status === 401 || resp.status === 403) break;
+                }
+              } catch (err) {
+                if (!firstErrorMsg) firstErrorMsg = err.message || "Network Error";
+              }
+            }
+          }
+
+          let errorSummary = "네트워크 또는 학교 방화벽 때문에 연결하지 못했어요. 인터넷 연결을 확인해 주세요! ♥";
+          if (firstHttpCode === 403) {
+            errorSummary = isVertex
+              ? "Vertex AI 권한이 거부되었어요(403). Google AI Studio에서 'AIza' 키를 발급받아 연결해 주세요!"
+              : `API 권한이 거부되었어요(403): ${firstErrorMsg || "프로젝트 설정을 확인해 주세요."}`;
+          } else if (firstHttpCode === 401 || firstHttpCode === 400) {
+            errorSummary = `API 키가 유효하지 않아요(${firstHttpCode}): ${firstErrorMsg || "새 키를 발급받아 다시 입력해 주세요."}`;
+          } else if (firstHttpCode === 429) {
+            errorSummary = "잠시 요청 한도를 초과했어요(429)! 몇 초 뒤에 다시 질문해 주세요 ★";
+          }
+          return { ok: false, text: errorSummary, model: "" };
+        }
+      };
+
+      // =================================================================
+      // 4. 전 동작 본체 크기 일관화 & 스프라이트 아틀라스 빌더
+      // =================================================================
+      const SpriteProcessor = {
+        distFromWhite(r, g, b) { const dr = 255 - r, dg = 255 - g, db = 255 - b; return Math.sqrt(dr * dr + dg * dg + db * db); },
+        colorSaturation(r, g, b) { return Math.max(r, g, b) - Math.min(r, g, b); },
+        isGrabWhiteBg(r, g, b, a) {
+          if (a < 40) return true;
+          return this.distFromWhite(r, g, b) <= PetConfig.GrabBgColorDist && this.colorSaturation(r, g, b) <= PetConfig.GrabBgMaxSaturation;
+        },
+        touchesTransparent4(grid, pw, x, y) {
+          return grid[((y - 1) * pw + x) * 4 + 3] === 0 || grid[((y + 1) * pw + x) * 4 + 3] === 0 ||
+                 grid[(y * pw + (x - 1)) * 4 + 3] === 0 || grid[(y * pw + (x + 1)) * 4 + 3] === 0;
+        },
+        touchesTransparent8(grid, pw, x, y) {
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let ox = -1; ox <= 1; ox++) {
+              if (ox === 0 && oy === 0) continue;
+              if (grid[((y + oy) * pw + (x + ox)) * 4 + 3] === 0) return true;
+            }
+          }
+          return false;
+        },
+        loadImageFromDataUrl(dataUrl) {
+          return new Promise((resolve, reject) => {
+            if (!dataUrl) { resolve(null); return; }
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("이미지를 불러오지 못했습니다."));
+            img.src = dataUrl;
+          });
+        },
+        imageToPixelBuffer(img) {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          return { data: ctx.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+        },
+        extractRawMainRows(mainImg) {
+          const { data: buf, w, h } = this.imageToPixelBuffer(mainImg);
+          const rowBands = []; let inRow = false, startY = 0;
+          for (let y = 0; y < h; y++) {
+            let hasContent = false; const rowOff = y * w * 4;
+            for (let x = 0; x < w; x++) {
+              const idx = rowOff + x * 4;
+              if (buf[idx + 3] >= 40 && this.distFromWhite(buf[idx], buf[idx + 1], buf[idx + 2]) > 45.0) { hasContent = true; break; }
+            }
+            if (hasContent && !inRow) { inRow = true; startY = y; }
+            else if (!hasContent && inRow) { inRow = false; if (y - startY >= 15) rowBands.push([startY, y - 1]); }
+          }
+          if (inRow && h - startY >= 15) rowBands.push([startY, h - 1]);
+
+          const rawRows = [];
+          for (const [y0, y1] of rowBands) {
+            const rowFrames = []; let inCol = false, startX = 0;
+            for (let x = 0; x < w; x++) {
+              let hasContent = false;
+              for (let y = y0; y <= y1; y++) {
+                const idx = (y * w + x) * 4;
+                if (buf[idx + 3] >= 40 && this.distFromWhite(buf[idx], buf[idx + 1], buf[idx + 2]) > 45.0) { hasContent = true; break; }
+              }
+              if (hasContent && !inCol) { inCol = true; startX = x; }
+              else if (!hasContent && inCol) {
+                inCol = false;
+                if (x - startX >= 15) {
+                  const cleaned = this.extractAndCleanMain(buf, w, startX, y0, x - startX, y1 - y0 + 1);
+                  if (cleaned) rowFrames.push(cleaned);
+                }
+              }
+            }
+            if (inCol && w - startX >= 15) {
+              const cleaned = this.extractAndCleanMain(buf, w, startX, y0, w - startX, y1 - y0 + 1);
+              if (cleaned) rowFrames.push(cleaned);
+            }
+            if (rowFrames.length > 0) rawRows.push(rowFrames);
+          }
+          return rawRows;
+        },
+        extractAndCleanMain(srcBuf, srcW, sx, sy, cw, ch) {
+          const pw = cw + 2, ph = ch + 2, total = pw * ph;
+          const grid = new Uint8ClampedArray(total * 4); grid.fill(255);
+          for (let y = 0; y < ch; y++) grid.set(srcBuf.subarray(((sy + y) * srcW + sx) * 4, ((sy + y) * srcW + sx + cw) * 4), ((y + 1) * pw + 1) * 4);
+
+          const dx4 = [1, -1, 0, 0], dy4 = [0, 0, 1, -1];
+          const visited = new Uint8Array(total), queue = new Int32Array(total);
+          let head = 0, tail = 0; visited[0] = 1; queue[tail++] = 0;
+
+          while (head < tail) {
+            const pos = queue[head++], cx = pos % pw, cy = (pos / pw) | 0, pIdx = pos * 4;
+            grid[pIdx] = 0; grid[pIdx + 1] = 0; grid[pIdx + 2] = 0; grid[pIdx + 3] = 0;
+            for (let d = 0; d < 4; d++) {
+              const nx = cx + dx4[d], ny = cy + dy4[d];
+              if (nx >= 0 && nx < pw && ny >= 0 && ny < ph) {
+                const nPos = ny * pw + nx;
+                if (!visited[nPos]) {
+                  const nIdx = nPos * 4;
+                  if (grid[nIdx + 3] < 40 || this.distFromWhite(grid[nIdx], grid[nIdx + 1], grid[nIdx + 2]) <= PetConfig.BgColorDist) {
+                    visited[nPos] = 1; queue[tail++] = nPos;
+                  }
+                }
+              }
+            }
+          }
+
+          const holeSeen = new Uint8Array(total);
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const startPos = y * pw + x, sIdx = startPos * 4;
+              if (grid[sIdx + 3] > 0 && !holeSeen[startPos] && this.distFromWhite(grid[sIdx], grid[sIdx + 1], grid[sIdx + 2]) <= PetConfig.BgColorDist) {
+                let hHead = 0, hTail = 0; holeSeen[startPos] = 1; queue[hTail++] = startPos;
+                let sumDist = 0, sumSat = 0;
+                while (hHead < hTail) {
+                  const cur = queue[hHead++], cIdx = cur * 4;
+                  sumDist += this.distFromWhite(grid[cIdx], grid[cIdx + 1], grid[cIdx + 2]);
+                  sumSat += this.colorSaturation(grid[cIdx], grid[cIdx + 1], grid[cIdx + 2]);
+                  const ux = cur % pw, uy = (cur / pw) | 0;
+                  for (let d = 0; d < 4; d++) {
+                    const nx = ux + dx4[d], ny = uy + dy4[d];
+                    if (nx >= 1 && nx <= cw && ny >= 1 && ny <= ch) {
+                      const nPos = ny * pw + nx, nIdx = nPos * 4;
+                      if (!holeSeen[nPos] && grid[nIdx + 3] > 0 && this.distFromWhite(grid[nIdx], grid[nIdx + 1], grid[nIdx + 2]) <= PetConfig.BgColorDist) {
+                        holeSeen[nPos] = 1; queue[hTail++] = nPos;
+                      }
+                    }
+                  }
+                }
+                if (hTail >= PetConfig.HoleMinPixels && sumDist / hTail <= PetConfig.HoleMaxWhiteDist && sumSat / hTail <= PetConfig.HoleMaxSaturation) {
+                  for (let i = 0; i < hTail; i++) { const pIdx = queue[i] * 4; grid[pIdx] = 0; grid[pIdx + 1] = 0; grid[pIdx + 2] = 0; grid[pIdx + 3] = 0; }
+                }
+              }
+            }
+          }
+
+          for (let pass = 0; pass < 2; pass++) {
+            const peelThresh = pass === 0 ? PetConfig.EdgePeelDist : PetConfig.EdgePeelDist - 28.0;
+            const toRemove = [];
+            for (let y = 1; y <= ch; y++) {
+              for (let x = 1; x <= cw; x++) {
+                const pos = y * pw + x, idx = pos * 4;
+                if (grid[idx + 3] > 0 && this.distFromWhite(grid[idx], grid[idx + 1], grid[idx + 2]) <= peelThresh && this.touchesTransparent8(grid, pw, x, y)) {
+                  toRemove.push(pos);
+                }
+              }
+            }
+            for (const pos of toRemove) { const idx = pos * 4; grid[idx] = 0; grid[idx + 1] = 0; grid[idx + 2] = 0; grid[idx + 3] = 0; }
+          }
+
+          this.removeTinyNoise(grid, pw, cw, ch, queue);
+
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const pos = y * pw + x, idx = pos * 4;
+              if (grid[idx + 3] > 0 && this.touchesTransparent4(grid, pw, x, y)) {
+                const dist = this.distFromWhite(grid[idx], grid[idx + 1], grid[idx + 2]);
+                if (dist < 195.0) {
+                  let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+                  for (let oy = -1; oy <= 1; oy++) {
+                    for (let ox = -1; ox <= 1; ox++) {
+                      const nIdx = ((y + oy) * pw + (x + ox)) * 4;
+                      if (grid[nIdx + 3] === 255 && !this.touchesTransparent4(grid, pw, x + ox, y + oy)) {
+                        sumR += grid[nIdx]; sumG += grid[nIdx + 1]; sumB += grid[nIdx + 2]; cnt++;
+                      }
+                    }
+                  }
+                  if (cnt > 0) { grid[idx] = (sumR / cnt) | 0; grid[idx + 1] = (sumG / cnt) | 0; grid[idx + 2] = (sumB / cnt) | 0; }
+                  grid[idx + 3] = Math.max(90, Math.min(235, ((dist - 80.0) * 2.1) | 0));
+                }
+              }
+            }
+          }
+          return this.cropGridToCanvas(grid, pw, cw, ch);
+        },
+        extractRawGrabFrames(grabImg) {
+          if (!grabImg) return null;
+          const { data: buf, w, h } = this.imageToPixelBuffer(grabImg);
+          const cells = this.detectGrabCells(buf, w, h);
+          const frames = [];
+          for (const cell of cells) {
+            const cleaned = this.extractAndCleanGrab(buf, w, cell.x, cell.y, cell.w, cell.h);
+            if (cleaned) frames.push(cleaned);
+          }
+          return frames.length > 0 ? frames : null;
+        },
+        findCleanestHorizontalCut(buf, w, h, yMin, yMax) {
+          const minY = Math.max(1, yMin), maxY = Math.min(h - 2, yMax);
+          let bestY = ((minY + maxY) / 2) | 0, bestCount = Infinity;
+          for (let y = minY; y <= maxY; y++) {
+            let count = 0; const rowOff = y * w * 4;
+            for (let x = 0; x < w; x++) {
+              const idx = rowOff + x * 4;
+              if (!this.isGrabWhiteBg(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3])) count++;
+            }
+            if (count < bestCount) { bestCount = count; bestY = y; if (count === 0) break; }
+          }
+          return { bestY, bestCount };
+        },
+        findCleanestVerticalCut(buf, w, h, xMin, xMax) {
+          const minX = Math.max(1, xMin), maxX = Math.min(w - 2, xMax);
+          let bestX = ((minX + maxX) / 2) | 0, bestCount = Infinity;
+          for (let x = minX; x <= maxX; x++) {
+            let count = 0;
+            for (let y = 0; y < h; y++) {
+              const idx = (y * w + x) * 4;
+              if (!this.isGrabWhiteBg(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3])) count++;
+            }
+            if (count < bestCount) { bestCount = count; bestX = x; if (count === 0) break; }
+          }
+          return { bestX, bestCount };
+        },
+        detectGrabCells(buf, w, h) {
+          const cells = [];
+          const hCut = this.findCleanestHorizontalCut(buf, w, h, (h * 0.4) | 0, (h * 0.6) | 0);
+          const marginX = Math.max(6, (w * 0.06) | 0), cutXs = [];
+          let maxColNonBg = 0;
+          for (const r of [0.25, 0.5, 0.75]) {
+            const center = (w * r) | 0;
+            const vCut = this.findCleanestVerticalCut(buf, w, h, center - marginX, center + marginX);
+            cutXs.push(vCut.bestX);
+            if (vCut.bestCount > maxColNonBg) maxColNonBg = vCut.bestCount;
+          }
+          if (hCut.bestCount <= Math.max(2, (w / 60) | 0) && maxColNonBg <= Math.max(2, (h / 60) | 0)) {
+            const yBounds = [0, hCut.bestY, h], xBounds = [0, cutXs[0], cutXs[1], cutXs[2], w];
+            for (let r = 0; r < 2; r++) {
+              const y0 = yBounds[r], ch = yBounds[r + 1] - y0;
+              for (let c = 0; c < 4; c++) {
+                const x0 = xBounds[c], cw = xBounds[c + 1] - x0;
+                if (cw >= 16 && ch >= 16) cells.push({ x: x0, y: y0, w: cw, h: ch });
+              }
+            }
+            if (cells.length >= 2) return cells;
+          }
+          const rowBands = []; let inRow = false, startY = 0;
+          for (let y = 0; y < h; y++) {
+            let hasContent = false; const rowOff = y * w * 4;
+            for (let x = 0; x < w; x++) {
+              const idx = rowOff + x * 4;
+              if (!this.isGrabWhiteBg(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3])) { hasContent = true; break; }
+            }
+            if (hasContent && !inRow) { inRow = true; startY = y; }
+            else if (!hasContent && inRow) { inRow = false; if (y - startY >= 15) rowBands.push([startY, y - 1]); }
+          }
+          if (inRow && h - startY >= 15) rowBands.push([startY, h - 1]);
+
+          const mergeGapX = Math.max(14, (w / 42) | 0);
+          for (const [y0, y1] of rowBands) {
+            const colRuns = []; let inCol = false, startX = 0;
+            for (let x = 0; x < w; x++) {
+              let hasContent = false;
+              for (let y = y0; y <= y1; y++) {
+                const idx = (y * w + x) * 4;
+                if (!this.isGrabWhiteBg(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3])) { hasContent = true; break; }
+              }
+              if (hasContent && !inCol) { inCol = true; startX = x; }
+              else if (!hasContent && inCol) { inCol = false; colRuns.push([startX, x - 1]); }
+            }
+            if (inCol) colRuns.push([startX, w - 1]);
+            const merged = [];
+            for (const run of colRuns) {
+              if (merged.length > 0 && run[0] - merged[merged.length - 1][1] <= mergeGapX) merged[merged.length - 1][1] = run[1];
+              else merged.push([run[0], run[1]]);
+            }
+            for (const m of merged) {
+              if (m[1] - m[0] + 1 >= 15) cells.push({ x: m[0], y: y0, w: m[1] - m[0] + 1, h: y1 - y0 + 1 });
+            }
+          }
+          if (cells.length === 0) cells.push({ x: 0, y: 0, w, h });
+          return cells;
+        },
+        extractAndCleanGrab(srcBuf, srcW, sx, sy, cw, ch) {
+          const pw = cw + 2, ph = ch + 2, total = pw * ph;
+          const grid = new Uint8ClampedArray(total * 4); grid.fill(255);
+          for (let y = 0; y < ch; y++) grid.set(srcBuf.subarray(((sy + y) * srcW + sx) * 4, ((sy + y) * srcW + sx + cw) * 4), ((y + 1) * pw + 1) * 4);
+
+          const dx4 = [1, -1, 0, 0], dy4 = [0, 0, 1, -1];
+          const visited = new Uint8Array(total), queue = new Int32Array(total);
+          let head = 0, tail = 0; visited[0] = 1; queue[tail++] = 0;
+
+          while (head < tail) {
+            const pos = queue[head++], cx = pos % pw, cy = (pos / pw) | 0, pIdx = pos * 4;
+            grid[pIdx] = 0; grid[pIdx + 1] = 0; grid[pIdx + 2] = 0; grid[pIdx + 3] = 0;
+            for (let d = 0; d < 4; d++) {
+              const nx = cx + dx4[d], ny = cy + dy4[d];
+              if (nx >= 0 && nx < pw && ny >= 0 && ny < ph) {
+                const nPos = ny * pw + nx;
+                if (!visited[nPos]) {
+                  const nIdx = nPos * 4;
+                  if (this.isGrabWhiteBg(grid[nIdx], grid[nIdx + 1], grid[nIdx + 2], grid[nIdx + 3])) {
+                    visited[nPos] = 1; queue[tail++] = nPos;
+                  }
+                }
+              }
+            }
+          }
+
+          const dynamicHoleMin = Math.max(40, ((cw * ch) / 550) | 0);
+          const holeSeen = new Uint8Array(total);
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const startPos = y * pw + x, sIdx = startPos * 4;
+              if (grid[sIdx + 3] > 0 && !holeSeen[startPos] && this.isGrabWhiteBg(grid[sIdx], grid[sIdx + 1], grid[sIdx + 2], grid[sIdx + 3])) {
+                let hHead = 0, hTail = 0; holeSeen[startPos] = 1; queue[hTail++] = startPos;
+                let sumDist = 0, sumSat = 0;
+                while (hHead < hTail) {
+                  const cur = queue[hHead++], cIdx = cur * 4;
+                  sumDist += this.distFromWhite(grid[cIdx], grid[cIdx + 1], grid[cIdx + 2]);
+                  sumSat += this.colorSaturation(grid[cIdx], grid[cIdx + 1], grid[cIdx + 2]);
+                  const ux = cur % pw, uy = (cur / pw) | 0;
+                  for (let d = 0; d < 4; d++) {
+                    const nx = ux + dx4[d], ny = uy + dy4[d];
+                    if (nx >= 1 && nx <= cw && ny >= 1 && ny <= ch) {
+                      const nPos = ny * pw + nx, nIdx = nPos * 4;
+                      if (!holeSeen[nPos] && grid[nIdx + 3] > 0 && this.isGrabWhiteBg(grid[nIdx], grid[nIdx + 1], grid[nIdx + 2], grid[nIdx + 3])) {
+                        holeSeen[nPos] = 1; queue[hTail++] = nPos;
+                      }
+                    }
+                  }
+                }
+                if (hTail >= dynamicHoleMin && sumDist / hTail <= 32.0 && sumSat / hTail <= 18.0) {
+                  for (let i = 0; i < hTail; i++) { const pIdx = queue[i] * 4; grid[pIdx] = 0; grid[pIdx + 1] = 0; grid[pIdx + 2] = 0; grid[pIdx + 3] = 0; }
+                }
+              }
+            }
+          }
+
+          const edgeClean = [];
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const pos = y * pw + x, idx = pos * 4;
+              if (grid[idx + 3] > 0 && this.distFromWhite(grid[idx], grid[idx + 1], grid[idx + 2]) <= 95.0 && this.colorSaturation(grid[idx], grid[idx + 1], grid[idx + 2]) <= 26 && this.touchesTransparent8(grid, pw, x, y)) {
+                edgeClean.push(pos);
+              }
+            }
+          }
+          for (const pos of edgeClean) { const idx = pos * 4; grid[idx] = 0; grid[idx + 1] = 0; grid[idx + 2] = 0; grid[idx + 3] = 0; }
+          this.removeTinyNoise(grid, pw, cw, ch, queue);
+
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const pos = y * pw + x, idx = pos * 4;
+              if (grid[idx + 3] > 0 && this.touchesTransparent4(grid, pw, x, y)) {
+                const dist = this.distFromWhite(grid[idx], grid[idx + 1], grid[idx + 2]);
+                if (dist < 165.0 && this.colorSaturation(grid[idx], grid[idx + 1], grid[idx + 2]) <= 34) {
+                  grid[idx + 3] = Math.max(95, Math.min(235, ((dist - 55.0) * 2.0) | 0));
+                }
+              }
+            }
+          }
+          return this.cropGridToCanvas(grid, pw, cw, ch);
+        },
+        removeTinyNoise(grid, pw, cw, ch, queue) {
+          const seen = new Uint8Array(pw * (ch + 2));
+          for (let y = 1; y <= ch; y++) {
+            for (let x = 1; x <= cw; x++) {
+              const startPos = y * pw + x;
+              if (grid[startPos * 4 + 3] > 0 && !seen[startPos]) {
+                let head = 0, tail = 0; seen[startPos] = 1; queue[tail++] = startPos;
+                while (head < tail) {
+                  const cur = queue[head++], ux = cur % pw, uy = (cur / pw) | 0;
+                  for (let oy = -1; oy <= 1; oy++) {
+                    for (let ox = -1; ox <= 1; ox++) {
+                      const nx = ux + ox, ny = uy + oy;
+                      if (nx >= 1 && nx <= cw && ny >= 1 && ny <= ch) {
+                        const nPos = ny * pw + nx;
+                        if (!seen[nPos] && grid[nPos * 4 + 3] > 0) { seen[nPos] = 1; queue[tail++] = nPos; }
+                      }
+                    }
+                  }
+                }
+                if (tail < PetConfig.MinNoisePixels) {
+                  for (let i = 0; i < tail; i++) { const idx = queue[i] * 4; grid[idx] = 0; grid[idx + 1] = 0; grid[idx + 2] = 0; grid[idx + 3] = 0; }
+                }
+              }
+            }
+          }
+        },
+        cropGridToCanvas(grid, pw, cw, ch) {
+          let minX = cw, minY = ch, maxX = -1, maxY = -1;
+          for (let y = 0; y < ch; y++) {
+            for (let x = 0; x < cw; x++) {
+              if (grid[((y + 1) * pw + (x + 1)) * 4 + 3] > 0) {
+                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                if (y < minY) minY = y; if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX < minX || maxY < minY) return null;
+          const tw = maxX - minX + 1, th = maxY - minY + 1;
+          const outCanvas = document.createElement("canvas");
+          outCanvas.width = tw; outCanvas.height = th;
+          const ctx = outCanvas.getContext("2d");
+          const outImgData = ctx.createImageData(tw, th);
+          for (let y = 0; y < th; y++) {
+            const srcOff = ((minY + y + 1) * pw + (minX + 1)) * 4;
+            outImgData.data.set(grid.subarray(srcOff, srcOff + tw * 4), y * tw * 4);
+          }
+          ctx.putImageData(outImgData, 0, 0);
+          return outCanvas;
+        },
+        measureBodyMetrics(canvas) {
+          const w = canvas.width, h = canvas.height;
+          const buf = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+          const total = w * h, visited = new Uint8Array(total), queue = new Int32Array(total);
+          let bestArea = 0, bestMinX = 0, bestMaxX = w - 1, bestMinY = 0, bestMaxY = h - 1, bestSumX = 0, bestSumY = 0;
+
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const pos = y * w + x;
+              if (!visited[pos] && buf[pos * 4 + 3] >= 40) {
+                visited[pos] = 1; let head = 0, tail = 0; queue[tail++] = pos;
+                let area = 0, minX = x, maxX = x, minY = y, maxY = y, sumX = 0, sumY = 0;
+                while (head < tail) {
+                  const cur = queue[head++], cx = cur % w, cy = (cur / w) | 0;
+                  area++; sumX += cx; sumY += cy;
+                  if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+                  if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+                  for (let oy = -1; oy <= 1; oy++) {
+                    const ny = cy + oy; if (ny < 0 || ny >= h) continue;
+                    for (let ox = -1; ox <= 1; ox++) {
+                      if (ox === 0 && oy === 0) continue;
+                      const nx = cx + ox; if (nx < 0 || nx >= w) continue;
+                      const nPos = ny * w + nx;
+                      if (!visited[nPos] && buf[nPos * 4 + 3] >= 40) { visited[nPos] = 1; queue[tail++] = nPos; }
+                    }
+                  }
+                }
+                if (area > bestArea) { bestArea = area; bestMinX = minX; bestMaxX = maxX; bestMinY = minY; bestMaxY = maxY; bestSumX = sumX; bestSumY = sumY; }
+              }
+            }
+          }
+          if (bestArea > 0) return { area: bestArea, sizeMetric: Math.sqrt(bestArea), minX: bestMinX, maxX: bestMaxX, minY: bestMinY, maxY: bestMaxY, centerX: bestSumX / bestArea, centerY: bestSumY / bestArea };
+          return { area: total, sizeMetric: Math.sqrt(total), minX: 0, maxX: w - 1, minY: 0, maxY: h - 1, centerX: w / 2, centerY: h / 2 };
+        },
+        getMedian(values) {
+          if (!values || values.length === 0) return 1.0;
+          const sorted = [...values].sort((a, b) => a - b), mid = (sorted.length / 2) | 0;
+          return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) * 0.5;
+        },
+        normalizeSingleFrame(rawCanvas, m, scaleFactor) {
+          const clamped = Math.max(PetConfig.MinNormalizeFactor, Math.min(PetConfig.MaxNormalizeFactor, scaleFactor));
+          const newW = Math.max(8, Math.round(rawCanvas.width * clamped)), newH = Math.max(8, Math.round(rawCanvas.height * clamped));
+          const resized = document.createElement("canvas");
+          resized.width = newW; resized.height = newH;
+          const ctx = resized.getContext("2d");
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(rawCanvas, 0, 0, newW, newH);
+          return { canvas: resized, minX: m.minX * clamped, maxX: m.maxX * clamped, minY: m.minY * clamped, maxY: m.maxY * clamped, centerX: m.centerX * clamped, centerY: m.centerY * clamped };
+        },
+        async buildUnifiedAtlas(mainDataUrl, grabDataUrl) {
+          const mainImg = await this.loadImageFromDataUrl(mainDataUrl);
+          if (!mainImg) throw new Error("기본 머핀 스프라이트 이미지가 필요합니다.");
+          const grabImg = grabDataUrl ? await this.loadImageFromDataUrl(grabDataUrl) : null;
+
+          const rawMainRows = this.extractRawMainRows(mainImg);
+          if (rawMainRows.length === 0) throw new Error("기본 이미지에서 머핀 프레임을 찾지 못했습니다.");
+          const rawGrabFrames = grabImg ? this.extractRawGrabFrames(grabImg) : null;
+
+          const mainMetricsRows = rawMainRows.map((row) => row.map((c) => this.measureBodyMetrics(c)));
+          const grabMetrics = rawGrabFrames ? rawGrabFrames.map((c) => this.measureBodyMetrics(c)) : [];
+          const refSizeMetric = Math.min(this.getMedian(mainMetricsRows[0].map((m) => m.sizeMetric)), PetConfig.MaxBaseRefMetric);
+
+          const normMainRows = rawMainRows.map((row, r) => {
+            const rowMedian = this.getMedian(mainMetricsRows[r].map((m) => m.sizeMetric));
+            return row.map((c, col) => {
+              const targetBase = PetConfig.NormalizeEveryFrame ? mainMetricsRows[r][col].sizeMetric : rowMedian;
+              return this.normalizeSingleFrame(c, mainMetricsRows[r][col], targetBase > 1.0 ? refSizeMetric / targetBase : 1.0);
+            });
+          });
+
+          let normGrabFrames = null;
+          if (rawGrabFrames && rawGrabFrames.length > 0) {
+            const grabMedian = this.getMedian(grabMetrics.map((m) => m.sizeMetric));
+            normGrabFrames = rawGrabFrames.map((c, i) => {
+              const targetBase = PetConfig.NormalizeEveryFrame ? grabMetrics[i].sizeMetric : grabMedian;
+              return this.normalizeSingleFrame(c, grabMetrics[i], targetBase > 1.0 ? (refSizeMetric / targetBase) * PetConfig.GrabSizeAdjust : 1.0);
+            });
+          }
+
+          let maxHalfW = 16, maxMainAboveFeet = 16, maxMainBelowFeet = 0, maxGrabH = 0;
+          for (const nRow of normMainRows) {
+            for (const nf of nRow) {
+              maxHalfW = Math.max(maxHalfW, Math.ceil(nf.centerX), Math.ceil(nf.canvas.width - nf.centerX));
+              maxMainAboveFeet = Math.max(maxMainAboveFeet, Math.ceil(nf.maxY + 1));
+              maxMainBelowFeet = Math.max(maxMainBelowFeet, Math.ceil(Math.max(0, nf.canvas.height - nf.maxY - 1)));
+            }
+          }
+          if (normGrabFrames) {
+            for (const nf of normGrabFrames) {
+              maxHalfW = Math.max(maxHalfW, Math.ceil(nf.centerX), Math.ceil(nf.canvas.width - nf.centerX));
+              maxGrabH = Math.max(maxGrabH, nf.canvas.height);
+            }
+          }
+
+          const pad = 4, canvasW = maxHalfW * 2 + pad * 2;
+          const canvasH = Math.max(maxMainAboveFeet + maxMainBelowFeet + pad * 2, maxGrabH + pad * 2);
+          const floorLineY = canvasH - maxMainBelowFeet - pad;
+          const layout = { HasCustomGrab: false, MainFeetBottomRatio: floorLineY / canvasH, IdleHeadTopRatio: 0.08, GrabHeadTopRatio: 0.08, GrabHandleYRatio: 0.14 };
+
+          const allUnifiedFrames = [], rowFrameIndices = [];
+          let idleHeadTopSum = 0, idleBodyCenterYSum = 0;
+          for (let r = 0; r < normMainRows.length; r++) {
+            const indices = [];
+            for (let c = 0; c < normMainRows[r].length; c++) {
+              const nf = normMainRows[r][c];
+              const drawX = Math.max(1, Math.min(canvasW - nf.canvas.width - 1, Math.floor(canvasW / 2) - Math.round(nf.centerX)));
+              const drawY = Math.max(1, Math.min(canvasH - nf.canvas.height - 1, floorLineY - Math.round(nf.maxY) - 1));
+              if (r === 0) { idleHeadTopSum += drawY + nf.minY; idleBodyCenterYSum += drawY + nf.centerY; }
+              indices.push(allUnifiedFrames.length);
+              allUnifiedFrames.push({ canvas: nf.canvas, drawX, drawY });
+            }
+            rowFrameIndices.push(indices);
+          }
+
+          const idleCount = Math.max(1, normMainRows[0].length);
+          const idleAvgCenterY = idleBodyCenterYSum / idleCount;
+          layout.IdleHeadTopRatio = Math.max(0.0, Math.min(0.6, (idleHeadTopSum / idleCount) / canvasH));
+
+          const grabIndices = [];
+          if (normGrabFrames && normGrabFrames.length > 0) {
+            let grabHeadTopSum = 0, grabHandleYSum = 0;
+            for (const nf of normGrabFrames) {
+              const drawX = Math.max(1, Math.min(canvasW - nf.canvas.width - 1, Math.floor(canvasW / 2) - Math.round(nf.centerX)));
+              const drawY = Math.max(pad, Math.min(canvasH - nf.canvas.height - pad, Math.round(idleAvgCenterY - nf.centerY)));
+              const bodyH = Math.max(1.0, nf.maxY - nf.minY);
+              grabHeadTopSum += drawY + nf.minY;
+              grabHandleYSum += drawY + nf.minY + bodyH * 0.06;
+              grabIndices.push(allUnifiedFrames.length);
+              allUnifiedFrames.push({ canvas: nf.canvas, drawX, drawY });
+            }
+            layout.HasCustomGrab = true;
+            layout.GrabHeadTopRatio = Math.max(0.0, Math.min(0.6, grabHeadTopSum / normGrabFrames.length / canvasH));
+            layout.GrabHandleYRatio = Math.max(0.04, Math.min(0.45, grabHandleYSum / normGrabFrames.length / canvasH));
+          } else {
+            layout.GrabHeadTopRatio = layout.IdleHeadTopRatio;
+            layout.GrabHandleYRatio = Math.max(0.08, layout.IdleHeadTopRatio + 0.04);
+          }
+
+          const cols = 8, rows = Math.ceil(allUnifiedFrames.length / cols);
+          const atlasCanvas = document.createElement("canvas");
+          atlasCanvas.width = cols * canvasW; atlasCanvas.height = rows * canvasH;
+          const aCtx = atlasCanvas.getContext("2d");
+          allUnifiedFrames.forEach((item, idx) => aCtx.drawImage(item.canvas, (idx % cols) * canvasW + item.drawX, ((idx / cols) | 0) * canvasH + item.drawY));
+
+          const actionNames = ["idle", "walk_right", "walk_left", "wave", "boost", "dizzy", "blink", "sit", "happy"];
+          const frameMap = {};
+          actionNames.forEach((name, i) => { frameMap[name] = rowFrameIndices[i < rowFrameIndices.length ? i : 0]; });
+          if (grabIndices.length > 0) frameMap.grab = grabIndices;
+
+          return {
+            atlasDataUrl: atlasCanvas.toDataURL("image/png"),
+            cols, canvasW, canvasH, layout, frameMap,
+            mainRowCount: rowFrameIndices.length, grabFrameCount: grabIndices.length
+          };
+        }
+      };
+
+      // =================================================================
+      // 5. 머핀 펫 실행 & 항상 위 미니 창(Document PiP) 제어 엔진
+      // =================================================================
+      const $ = (id) => document.getElementById(id);
+      const petWrap = $("pet-wrap");
+      const petCanvas = $("pet-canvas");
+      const bubbleShell = $("bubble-shell");
+      const bubbleMsgEl = $("bubble-msg");
+      const ctrlShell = $("ctrl-shell");
+      const statusLine = $("status-line");
+      const moodLine = $("mood-line");
+      const aiLine = $("ai-line");
+      const chatModal = $("chat-modal");
+      const settingsModal = $("settings-modal");
+      const pipPlaceholder = $("pip-placeholder");
+
+      let settings = { ...DEFAULT_SETTINGS };
+      let atlasMeta = null, atlasImg = null, memoryRawImages = {}, chatHistory = [];
+      let pipWindow = null, pipInputEl = null;
+
+      let currentState = "wave", frameIndex = 0, stateTimer = 55;
+      let isThinking = false, isDragging = false, isGrabbed = false, hasMovedWhileDragging = false;
+      let dragStartX = 0, dragStartY = 0, petStartX = 0, petStartY = 0, activePointerId = null;
+      let grabHoldTimer = null, bubbleTimer = null, animTimer = null;
+
+      let displayW = 132, displayH = 132;
+      let petX = Math.max(20, window.innerWidth / 2 - 66);
+      let petY = Math.max(20, window.innerHeight / 2 - 66);
+
+      const MESSAGES = {
+        grab: [
+          "으아악! 머핀, 안돼!! 내려놔 주세요~!",
+          "꺄악! 손잡이 잡혔다! 바둥바둥!! >_<",
+          "주인님 살려주세요~! 발이 안 닿아요!!",
+          "어어억! 떨어지면 안 되는데~! 바둥바둥!"
+        ],
+        release: [
+          "휴~ 내려놔 주셔서 감사해요! 살짝 어지러워요 @_@",
+          "으앙 깜짝이야! 다행히 무사히 착지했어요~",
+          "다음엔 살살 들어 올려 주세요 주인님 ♥"
+        ],
+        free: [
+          "주인님, 화면 자유 탐험 중이에요! ★",
+          "위아래 좌우로 슝슝 날아다니는 중 ♪",
+          "잠깐 스트레칭 한 번 어때요? ♥",
+          "물 한 잔 마시면서 쉬엄쉬엄 공부해요~"
+        ],
+        bottom: [
+          "화면 하단을 토닥토닥 산책 중이에요 ♪",
+          "주인님 공부 방해 안 되게 아래에서 응원할게요! ♥",
+          "오늘도 집중력 최고! 눈 휴식도 잊지 마세요~"
+        ]
+      };
+
+      const randItem = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const randInt = (min, max) => Math.floor(Math.random() * (max - min)) + min;
+
+      function isPipActive() { return Boolean(pipWindow && !pipWindow.closed); }
+      function getStageW() { return isPipActive() ? pipWindow.innerWidth : window.innerWidth; }
+      function getStageH() { return isPipActive() ? pipWindow.innerHeight : window.innerHeight; }
+
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function getLayout() {
+        if (atlasMeta && atlasMeta.layout) return atlasMeta.layout;
+        return { HasCustomGrab: false, MainFeetBottomRatio: 0.92, IdleHeadTopRatio: 0.12, GrabHeadTopRatio: 0.12, GrabHandleYRatio: 0.16 };
+      }
+
+      function getFloorY() {
+        const reserve = isPipActive() ? PetConfig.PipBottomBarReservePx : 0;
+        return Math.max(8, getStageH() - reserve - Math.round(displayH * getLayout().MainFeetBottomRatio) + PetConfig.TaskbarBottomOffset);
+      }
+
+      function clampPetInStage() {
+        const maxX = Math.max(4, getStageW() - displayW - 4);
+        const maxY = Math.max(4, getFloorY());
+        petX = Math.max(4, Math.min(maxX, petX));
+        petY = settings.taskbarOnlyMode ? getFloorY() : Math.max(4, Math.min(maxY, petY));
+      }
+
+      function updatePetPositionDom() {
+        petWrap.style.left = `${Math.round(petX)}px`;
+        petWrap.style.top = `${Math.round(petY)}px`;
+        syncBubblePosition();
+      }
+
+      function updateDisplaySize() {
+        const baseW = atlasMeta ? atlasMeta.canvasW : 88;
+        const baseH = atlasMeta ? atlasMeta.canvasH : 88;
+        const anchorCenterX = petX + displayW / 2;
+        const anchorFeetY = petY + Math.round(displayH * getLayout().MainFeetBottomRatio);
+
+        displayW = Math.max(24, Math.round(baseW * settings.petScale));
+        displayH = Math.max(24, Math.round(baseH * settings.petScale));
+
+        petCanvas.width = displayW;
+        petCanvas.height = displayH;
+        petCanvas.style.width = `${displayW}px`;
+        petCanvas.style.height = `${displayH}px`;
+        petCanvas.style.imageRendering = settings.smoothScaling ? "auto" : "pixelated";
+
+        const newFeetOffset = Math.round(displayH * getLayout().MainFeetBottomRatio);
+        petX = anchorCenterX - displayW / 2;
+        petY = anchorFeetY - newFeetOffset;
+        clampPetInStage();
+        updatePetPositionDom();
+        renderCurrentFrame();
+      }
+
+      function getFramesForState(state) {
+        if (!atlasMeta || !atlasMeta.frameMap) return [0, 1];
+        const fm = atlasMeta.frameMap;
+        if (state === "grab") return fm.grab && fm.grab.length ? fm.grab : fm.dizzy || fm.idle;
+        if (state === "move_up") return fm.boost || fm.idle;
+        if (state === "move_down") return fm.idle;
+        if (state === "thinking") return fm.blink || fm.idle;
+        return fm[state] || fm.idle;
+      }
+
+      function drawFallbackMuffin(ctx) {
+        ctx.clearRect(0, 0, displayW, displayH);
+        const s = Math.min(displayW, displayH), cx = displayW / 2, cy = displayH * 0.56;
+        const bounce = (frameIndex % 2 === 0 ? -1 : 1) * (s * 0.025);
+
+        ctx.save();
+        ctx.translate(cx, cy + bounce);
+        if (currentState === "grab") ctx.rotate(frameIndex % 2 === 0 ? -0.14 : 0.14);
+
+        ctx.strokeStyle = "#00e5ff"; ctx.lineWidth = Math.max(2, s * 0.05);
+        ctx.beginPath(); ctx.arc(0, -s * 0.28, s * 0.12, Math.PI, 0); ctx.stroke();
+
+        ctx.fillStyle = "#e8fbff"; ctx.strokeStyle = "#00b8d4"; ctx.lineWidth = Math.max(2, s * 0.035);
+        drawRoundRect(ctx, -s * 0.28, -s * 0.26, s * 0.56, s * 0.46, s * 0.14);
+        ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "#082038";
+        drawRoundRect(ctx, -s * 0.21, -s * 0.19, s * 0.42, s * 0.26, s * 0.08);
+        ctx.fill();
+
+        ctx.fillStyle = "#00f0ff";
+        const eyeY = -s * 0.07;
+        if (currentState === "happy") {
+          ctx.font = `bold ${Math.round(s * 0.14)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText("^   ^", 0, eyeY + s * 0.05);
+        } else if (currentState === "grab" || currentState === "dizzy") {
+          ctx.font = `bold ${Math.round(s * 0.13)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(">   <", 0, eyeY + s * 0.05);
+        } else {
+          ctx.beginPath();
+          ctx.arc(-s * 0.09, eyeY, s * 0.04, 0, Math.PI * 2);
+          ctx.arc(s * 0.09, eyeY, s * 0.04, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#00b8d4";
+        ctx.fillRect(-s * 0.16, s * 0.2, s * 0.1, s * 0.09);
+        ctx.fillRect(s * 0.06, s * 0.2, s * 0.1, s * 0.09);
+        ctx.restore();
+      }
+
+      function renderCurrentFrame() {
+        const ctx = petCanvas.getContext("2d");
+        ctx.clearRect(0, 0, displayW, displayH);
+        if (!atlasImg || !atlasMeta) { drawFallbackMuffin(ctx); return; }
+
+        const frames = getFramesForState(currentState);
+        const atlasIdx = frames[frameIndex % frames.length];
+        const col = atlasIdx % atlasMeta.cols, row = (atlasIdx / atlasMeta.cols) | 0;
+        ctx.imageSmoothingEnabled = settings.smoothScaling;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(atlasImg, col * atlasMeta.canvasW, row * atlasMeta.canvasH, atlasMeta.canvasW, atlasMeta.canvasH, 0, 0, displayW, displayH);
+      }
+
+      function updateStatusUI(state) {
+        const tb = settings.taskbarOnlyMode;
+        if (state === "grab") { statusLine.textContent = "상태: 손잡이 잡혀서 바둥거리는 중!"; moodLine.textContent = "기분: 머핀, 안돼!! >_<"; }
+        else if (state === "dizzy") { statusLine.textContent = "상태: 착지 후 어질어질~"; moodLine.textContent = "기분: 아찔함 @_@"; }
+        else if (state === "walk_left") { statusLine.textContent = tb ? "상태: 하단 산책 중 ◀" : "상태: 왼쪽 이동 중 ◀"; moodLine.textContent = tb ? "모드: 하단 전용 ♪" : "기분: 탐험 중 ★"; }
+        else if (state === "walk_right") { statusLine.textContent = tb ? "상태: 하단 산책 중 ▶" : "상태: 오른쪽 이동 중 ▶"; moodLine.textContent = tb ? "모드: 하단 전용 ♪" : "기분: 탐험 중 ★"; }
+        else if (state === "move_up") { statusLine.textContent = "상태: 위로 날아오르는 중 ▲"; moodLine.textContent = "기분: 부스터 활기참 ★"; }
+        else if (state === "move_down") { statusLine.textContent = "상태: 아래로 내려오는 중 ▼"; moodLine.textContent = "기분: 둥실둥실 ♪"; }
+        else if (state === "thinking") { statusLine.textContent = "상태: Gemini 답변 생성 중..."; moodLine.textContent = "기분: 열공 모드 ★"; }
+        else if (state === "happy") { statusLine.textContent = "상태: 기분 최고!"; moodLine.textContent = "기분: 행복 가득 ♥"; }
+        else if (state === "wave") { statusLine.textContent = "상태: 인사하는 중"; moodLine.textContent = "기분: 반가움 ♪"; }
+        else if (state === "sit") { statusLine.textContent = "상태: 잠시 휴식 중"; moodLine.textContent = "기분: 느긋함~"; }
+        else { statusLine.textContent = "상태: 대기 중"; moodLine.textContent = "기분: 평온함"; }
+      }
+
+      function refreshAiBadge() {
+        const key = (settings.apiKey || "").trim();
+        if (key) {
+          const kind = key.startsWith("AQ.") ? "Vertex" : "Studio";
+          aiLine.textContent = `AI: Gemini 자동 ON (${kind} / ${settings.activeModel || "자동 선택 대기"})`;
+          aiLine.style.color = "#6effbe";
+        } else {
+          aiLine.textContent = "AI: 기본 모드 ([설정]에서 키 연결)";
+          aiLine.style.color = "#ffd778";
+        }
+      }
+
+      function applyHoloOpacity() {
+        const op = String(settings.holoOpacity);
+        bubbleShell.style.opacity = op;
+        ctrlShell.style.opacity = op;
+        chatModal.querySelector(".holo-shell").style.opacity = op;
+        settingsModal.querySelector(".holo-shell").style.opacity = op;
+      }
+
+      function applyBackgroundTheme() {
+        const cls = "theme-" + (settings.bgTheme || "holo");
+        document.body.className = cls;
+        if (isPipActive()) pipWindow.document.body.className = cls;
+        $("bg-theme-btns").querySelectorAll("button").forEach((btn) => {
+          btn.classList.toggle("selected", btn.dataset.theme === settings.bgTheme);
+        });
+      }
+
+      function setState(newState, durationTicks) {
+        if (currentState !== newState) { currentState = newState; frameIndex = 0; }
+        stateTimer = durationTicks;
+        updateStatusUI(newState);
+        renderCurrentFrame();
+      }
+
+      function syncBubblePosition() {
+        if (bubbleShell.style.display === "none") return;
+        const stageW = getStageW(), stageH = getStageH();
+        const reserve = isPipActive() ? PetConfig.PipBottomBarReservePx : 0;
+        const bw = bubbleShell.offsetWidth || 200;
+        const bh = bubbleShell.offsetHeight || 68;
+        const bx = Math.max(8, Math.min(stageW - bw - 8, petX + (displayW - bw) / 2));
+
+        const layout = getLayout();
+        const headRatio = currentState === "grab" ? layout.GrabHeadTopRatio : layout.IdleHeadTopRatio;
+        let by = petY + Math.round(displayH * headRatio) - bh - 6;
+        if (by < 8) {
+          by = Math.min(stageH - reserve - bh - 8, petY + Math.round(displayH * layout.MainFeetBottomRatio) + 6);
+        }
+        by = Math.max(8, by);
+        bubbleShell.style.left = `${Math.round(bx)}px`;
+        bubbleShell.style.top = `${Math.round(by)}px`;
+      }
+
+      function say(text, durationMs = 4000) {
+        bubbleMsgEl.textContent = text;
+        bubbleShell.style.display = "block";
+        syncBubblePosition();
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(() => { bubbleShell.style.display = "none"; }, durationMs);
+      }
+
+      bubbleShell.addEventListener("click", () => {
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        bubbleShell.style.display = "none";
+      });
+
+      function restartAnimTimer(intervalMs) {
+        if (animTimer) clearInterval(animTimer);
+        animTimer = setInterval(() => {
+          const frames = getFramesForState(currentState);
+          frameIndex = (frameIndex + 1) % frames.length;
+          renderCurrentFrame();
+        }, intervalMs);
+      }
+
+      function startGrabbedMotion(snapToHandle, clientX, clientY) {
+        isGrabbed = true;
+        restartAnimTimer(PetConfig.GrabAnimationIntervalMs);
+        setState("grab", 999);
+        if (snapToHandle && PetConfig.SnapCursorToHandle) {
+          petX = clientX - displayW / 2;
+          petY = clientY - Math.round(displayH * getLayout().GrabHandleYRatio);
+          dragStartX = clientX; dragStartY = clientY;
+          petStartX = petX; petStartY = petY;
+          updatePetPositionDom();
+        }
+        if (!isThinking) say(randItem(MESSAGES.grab), 4500);
+      }
+
+      function onBehaviorTick() {
+        if (isDragging || isGrabbed || isThinking) return;
+        stateTimer--;
+        const speed = settings.moveSpeed;
+        const stageW = getStageW();
+
+        if (settings.taskbarOnlyMode) {
+          const floorY = getFloorY();
+          if (petY < floorY) {
+            petY = Math.min(floorY, petY + Math.max(PetConfig.TaskbarFallSpeed, speed + 3));
+            updatePetPositionDom(); return;
+          } else if (petY > floorY) petY = floorY;
+
+          if (currentState === "move_up" || currentState === "move_down" || currentState === "boost") {
+            setState(Math.random() < 0.5 ? "walk_left" : "walk_right", randInt(65, 115));
+          }
+          if (currentState === "walk_right") {
+            petX += speed;
+            if (petX + displayW >= stageW - 8) setState("walk_left", randInt(75, 135));
+          } else if (currentState === "walk_left") {
+            petX -= speed;
+            if (petX <= 8) setState("walk_right", randInt(75, 135));
+          }
+          if (stateTimer <= 0) {
+            const roll = randInt(0, 100);
+            let next = "wave";
+            if (roll < 34) next = "walk_left";
+            else if (roll < 68) next = "walk_right";
+            else if (roll < 80) next = "idle";
+            else if (roll < 88) next = "blink";
+            else if (roll < 95) next = "sit";
+            setState(next, randInt(60, 130));
+            if (randInt(0, 100) < 16) say(randItem(MESSAGES.bottom), 3800);
+          }
+        } else {
+          if (currentState === "walk_right") {
+            petX += speed;
+            if (petX + displayW >= stageW - 10) setState("walk_left", randInt(70, 120));
+          } else if (currentState === "walk_left") {
+            petX -= speed;
+            if (petX <= 10) setState("walk_right", randInt(70, 120));
+          } else if (currentState === "move_up") {
+            petY -= speed;
+            if (petY <= 10) setState("move_down", randInt(60, 110));
+          } else if (currentState === "move_down") {
+            petY += speed;
+            if (petY >= getFloorY() - 6) setState("move_up", randInt(60, 110));
+          }
+          if (stateTimer <= 0) {
+            const roll = randInt(0, 100);
+            let next = "boost";
+            if (roll < 21) next = "walk_left";
+            else if (roll < 42) next = "walk_right";
+            else if (roll < 61) next = "move_up";
+            else if (roll < 80) next = "move_down";
+            else if (roll < 89) next = "idle";
+            else if (roll < 94) next = "blink";
+            else if (roll < 97) next = "sit";
+            setState(next, randInt(55, 125));
+            if (randInt(0, 100) < 18) say(randItem(MESSAGES.free), 3800);
+          }
+        }
+        updatePetPositionDom();
+      }
+
+      // =================================================================
+      // 6. 항상 위 미니 창 (Document Picture-in-Picture) 열기 / 닫기
+      // =================================================================
+      async function openPipMode() {
+        if (!("documentPictureInPicture" in window)) {
+          say("이 브라우저는 '항상 위 미니 창'을 지원하지 않아요. 크롬북의 화면 분할(Alt + ])을 이용해 보세요!", 5200);
+          return;
+        }
+        if (isPipActive()) {
+          pipWindow.focus();
+          return;
+        }
+
+        try {
+          pipWindow = await window.documentPictureInPicture.requestWindow({
+            width: PetConfig.PipDefaultWidth,
+            height: PetConfig.PipDefaultHeight
+          });
+
+          // 스타일시트 복사
+          const styleEl = document.querySelector("style");
+          if (styleEl) pipWindow.document.head.appendChild(styleEl.cloneNode(true));
+          pipWindow.document.title = "머핀 미니 창 v2.8";
+          pipWindow.document.body.className = document.body.className;
+
+          // 머핀 본체와 말풍선을 미니 창으로 이동
+          pipWindow.document.body.appendChild(petWrap);
+          pipWindow.document.body.appendChild(bubbleShell);
+
+          // 미니 창 하단 간편 대화·간식·복귀 바 생성
+          const bar = pipWindow.document.createElement("div");
+          bar.className = "pip-bar";
+          bar.innerHTML = `
+            <input type="text" class="pip-input" placeholder="머핀에게 말 걸기 (Enter)" />
+            <button type="button" class="pip-mini-btn mint" data-act="send">전송</button>
+            <button type="button" class="pip-mini-btn" data-act="feed">간식</button>
+            <button type="button" class="pip-mini-btn" data-act="back">복귀</button>
+          `;
+          pipWindow.document.body.appendChild(bar);
+          pipInputEl = bar.querySelector(".pip-input");
+
+          const sendFromPip = () => {
+            const val = pipInputEl.value;
+            pipInputEl.value = "";
+            askQuestion(val);
+          };
+          pipInputEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); sendFromPip(); }
+          });
+          bar.querySelector('[data-act="send"]').addEventListener("click", sendFromPip);
+          bar.querySelector('[data-act="feed"]').addEventListener("click", () => {
+            setState("happy", 80);
+            say("와아! 미니 창에서도 에너지 풀충전! ♥", 3600);
+          });
+          bar.querySelector('[data-act="back"]').addEventListener("click", () => closePipMode());
+
+          pipWindow.addEventListener("resize", () => {
+            clampPetInStage();
+            updatePetPositionDom();
+          });
+          pipWindow.addEventListener("pagehide", () => restoreFromPip());
+
+          pipPlaceholder.classList.add("active");
+          $("btn-pip").textContent = "미니 창 닫고 원래 창으로 복귀";
+
+          petX = Math.max(6, (pipWindow.innerWidth - displayW) / 2);
+          petY = settings.taskbarOnlyMode ? getFloorY() : Math.max(6, (pipWindow.innerHeight - PetConfig.PipBottomBarReservePx - displayH) / 2);
+          clampPetInStage();
+          updatePetPositionDom();
+          say("항상 위 미니 창 출동! 이제 다른 탭을 열어도 제가 옆에서 응원할게요 ★", 4500);
+        } catch (err) {
+          say("미니 창을 열지 못했어요: " + (err.message || "팝업 허용을 확인해 주세요."), 4500);
+        }
+      }
+
+      function restoreFromPip() {
+        if (petWrap.parentElement !== document.body) document.body.appendChild(petWrap);
+        if (bubbleShell.parentElement !== document.body) document.body.appendChild(bubbleShell);
+        pipWindow = null;
+        pipInputEl = null;
+        pipPlaceholder.classList.remove("active");
+        $("btn-pip").textContent = "항상 위 미니 창 띄우기 (다른 탭 위)";
+        petX = Math.max(20, window.innerWidth / 2 - displayW / 2);
+        petY = settings.taskbarOnlyMode ? getFloorY() : Math.max(40, window.innerHeight / 2 - displayH / 2);
+        clampPetInStage();
+        updatePetPositionDom();
+      }
+
+      function closePipMode() {
+        if (isPipActive()) {
+          const w = pipWindow;
+          restoreFromPip();
+          try { w.close(); } catch (_) {}
+        } else {
+          restoreFromPip();
+        }
+      }
+
+      $("btn-pip").addEventListener("click", () => {
+        if (isPipActive()) closePipMode();
+        else openPipMode();
+      });
+      $("btn-pip-return").addEventListener("click", closePipMode);
+
+      // =================================================================
+      // 7. 포인터 이벤트 & 컨트롤 패널 조작
+      // =================================================================
+      petWrap.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        try { petWrap.setPointerCapture(e.pointerId); } catch (_) {}
+
+        isDragging = true; hasMovedWhileDragging = false;
+        dragStartX = e.clientX; dragStartY = e.clientY;
+        petStartX = petX; petStartY = petY;
+        petWrap.classList.add("dragging");
+
+        if (grabHoldTimer) clearTimeout(grabHoldTimer);
+        grabHoldTimer = setTimeout(() => {
+          if (isDragging && !isGrabbed) startGrabbedMotion(false, dragStartX, dragStartY);
+        }, PetConfig.GrabHoldDelayMs);
+      });
+
+      petWrap.addEventListener("pointermove", (e) => {
+        if (!isDragging || e.pointerId !== activePointerId) return;
+        const moved = Math.abs(e.clientX - dragStartX) + Math.abs(e.clientY - dragStartY);
+        if (!hasMovedWhileDragging && moved >= 4) {
+          hasMovedWhileDragging = true;
+          if (grabHoldTimer) clearTimeout(grabHoldTimer);
+          if (!isGrabbed) {
+            startGrabbedMotion(true, e.clientX, e.clientY);
+          } else if (PetConfig.SnapCursorToHandle) {
+            petX = e.clientX - displayW / 2;
+            petY = e.clientY - Math.round(displayH * getLayout().GrabHandleYRatio);
+            dragStartX = e.clientX; dragStartY = e.clientY;
+            petStartX = petX; petStartY = petY;
+          }
+        }
+        if (hasMovedWhileDragging) {
+          petX = petStartX + (e.clientX - dragStartX);
+          petY = petStartY + (e.clientY - dragStartY);
+          updatePetPositionDom();
+        }
+      });
+
+      function finishPetDrag(e) {
+        if (!isDragging || e.pointerId !== activePointerId) return;
+        if (grabHoldTimer) clearTimeout(grabHoldTimer);
+        try { petWrap.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        const wasGrabbed = isGrabbed, wasMoved = hasMovedWhileDragging;
+        isDragging = false; isGrabbed = false; hasMovedWhileDragging = false; activePointerId = null;
+        petWrap.classList.remove("dragging");
+        restartAnimTimer(PetConfig.AnimationIntervalMs);
+
+        if (!wasMoved && !wasGrabbed) {
+          if (!isThinking) {
+            setState("happy", 65);
+            say("헤헤, 불러주셨나요 주인님? 더블클릭하면 바로 대화할 수 있어요 ♥", 3800);
+          }
+        } else {
+          if (!isThinking) { setState("dizzy", 32); say(randItem(MESSAGES.release), 3200); }
+          else setState("thinking", 120);
+        }
+      }
+
+      petWrap.addEventListener("pointerup", finishPetDrag);
+      petWrap.addEventListener("pointercancel", finishPetDrag);
+      petWrap.addEventListener("dblclick", () => {
+        if (isPipActive() && pipInputEl) pipInputEl.focus();
+        else openChatModal();
+      });
+      petWrap.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        if (!isPipActive()) ctrlShell.style.display = ctrlShell.style.display === "none" ? "block" : "none";
+      });
+
+      let ctrlDragging = false, cStartX = 0, cStartY = 0, cLeft = 0, cTop = 0;
+      const ctrlHeader = $("ctrl-drag-header");
+      ctrlHeader.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        ctrlDragging = true;
+        try { ctrlHeader.setPointerCapture(e.pointerId); } catch (_) {}
+        const rect = ctrlShell.getBoundingClientRect();
+        cStartX = e.clientX; cStartY = e.clientY; cLeft = rect.left; cTop = rect.top;
+        ctrlShell.style.right = "auto"; ctrlShell.style.bottom = "auto";
+        ctrlShell.style.left = `${cLeft}px`; ctrlShell.style.top = `${cTop}px`;
+      });
+      ctrlHeader.addEventListener("pointermove", (e) => {
+        if (!ctrlDragging) return;
+        ctrlShell.style.left = `${Math.max(4, Math.min(window.innerWidth - 60, cLeft + e.clientX - cStartX))}px`;
+        ctrlShell.style.top = `${Math.max(4, Math.min(window.innerHeight - 40, cTop + e.clientY - cStartY))}px`;
+      });
+      ctrlHeader.addEventListener("pointerup", () => { ctrlDragging = false; });
+
+      $("ctrl-close").addEventListener("click", () => { ctrlShell.style.display = "none"; });
+      $("btn-chat").addEventListener("click", () => openChatModal());
+      $("btn-feed").addEventListener("click", () => { setState("happy", 80); say("와아! 에너지 풀충전! 고마워요 주인님! ♥", 3800); });
+      $("btn-settings").addEventListener("click", () => openSettingsModal());
+
+      // =================================================================
+      // 8. AI 대화 모달 & 설정 모달
+      // =================================================================
+      function openChatModal() {
+        chatModal.classList.add("open");
+        const input = $("chat-input"); input.value = "";
+        setTimeout(() => input.focus(), 20);
+      }
+      function closeChatModal() { chatModal.classList.remove("open"); }
+
+      async function askQuestion(question) {
+        const q = (question || "").trim();
+        if (!q) return;
+        if (isThinking) { say("방금 질문의 답을 정리하고 있어요! 잠깐만 기다려 주세요 ★", 2500); return; }
+
+        const apiKey = (settings.apiKey || "").trim();
+        if (!apiKey) { setState("wave", 75); say(GeminiClient.localFallbackReply(q), 5000); return; }
+
+        isThinking = true; setState("thinking", 200);
+        say("홀로그램 AI 코어 연산 중... ★", 15000);
+
+        const res = await GeminiClient.sendRequest(apiKey, q, chatHistory, true);
+        isThinking = false;
+
+        if (res.ok) {
+          chatHistory.push({ role: "user", text: q }, { role: "model", text: res.text });
+          const maxEntries = PetConfig.MaxChatHistoryTurns * 2;
+          if (chatHistory.length > maxEntries) chatHistory = chatHistory.slice(-maxEntries);
+          if (res.model) { settings.activeModel = res.model; StorageHelper.set("settings", settings); }
+          setState("happy", 90);
+        } else setState("wave", 70);
+
+        say(res.text || "답변을 받지 못했어요.", Math.max(6500, Math.min(15000, (res.text || "").length * 95)));
+        refreshAiBadge();
+      }
+
+      $("chat-close").addEventListener("click", closeChatModal);
+      $("chat-cancel").addEventListener("click", closeChatModal);
+      $("chat-clear").addEventListener("click", () => { chatHistory = []; say("이전 대화 기억을 깔끔하게 비웠어요! ★", 3200); });
+      $("chat-send").addEventListener("click", () => { const val = $("chat-input").value; closeChatModal(); askQuestion(val); });
+      $("chat-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); const val = $("chat-input").value; closeChatModal(); askQuestion(val); }
+        else if (e.key === "Escape") closeChatModal();
+      });
+
+      function saveSettings() { StorageHelper.set("settings", settings); }
+      function showSettingsAlert(msg, isWarn = false) {
+        const box = $("set-alert");
+        box.textContent = msg;
+        box.className = isWarn ? "alert-box warn" : "alert-box";
+        box.style.display = "block";
+      }
+
+      function refreshSettingsUI() {
+        $("lbl-scale").textContent = `머핀 크기 조절: ${settings.petScale.toFixed(1)}배 (${Math.round(settings.petScale * 100)}%)`;
+        $("rng-scale").value = String(Math.round(settings.petScale * 10));
+        $("chk-smooth").checked = settings.smoothScaling;
+
+        const opPct = Math.round(settings.holoOpacity * 100);
+        $("lbl-opacity").textContent = `홀로그램 창 선명도(불투명도): ${opPct}%`;
+        $("rng-opacity").value = String(opPct);
+
+        const tb = settings.taskbarOnlyMode;
+        $("lbl-mode").textContent = tb ? "이동 영역 모드: 화면 하단 위 전용" : "이동 영역 모드: 화면 전체 자유 이동";
+        $("btn-mode-free").classList.toggle("selected", !tb);
+        $("btn-mode-bottom").classList.toggle("selected", tb);
+        $("btn-mode-free").textContent = `${!tb ? "▶ " : ""}화면 전체 이동`;
+        $("btn-mode-bottom").textContent = `${tb ? "▶ " : ""}화면 하단 위만`;
+
+        $("lbl-speed").textContent = `머핀 이동 속도: ${settings.moveSpeed}`;
+        $("rng-speed").value = String(settings.moveSpeed);
+        $("inp-apikey").value = settings.apiKey || "";
+        applyBackgroundTheme();
+
+        if (atlasMeta) {
+          const grabText = atlasMeta.grabFrameCount > 0 ? ` + 바둥거림 ${atlasMeta.grabFrameCount}프레임` : "";
+          $("sprite-status").textContent = `적용됨: 기본 ${atlasMeta.mainRowCount}개 동작${grabText} (본체 크기 일관화 완료)`;
+        } else {
+          $("sprite-status").textContent = "현재: 기본 도형 머핀 (이미지를 올리면 브라우저에 자동 저장됩니다)";
+        }
+      }
+
+      function openSettingsModal() { $("set-alert").style.display = "none"; refreshSettingsUI(); settingsModal.classList.add("open"); }
+      function closeSettingsModal() { settingsModal.classList.remove("open"); }
+
+      $("set-close-top").addEventListener("click", closeSettingsModal);
+      $("btn-set-close").addEventListener("click", closeSettingsModal);
+
+      $("rng-scale").addEventListener("input", (e) => { settings.petScale = Number(e.target.value) / 10; refreshSettingsUI(); updateDisplaySize(); saveSettings(); });
+      $("btn-reset-scale").addEventListener("click", () => { settings.petScale = PetConfig.DefaultPetScale; refreshSettingsUI(); updateDisplaySize(); saveSettings(); });
+      $("chk-smooth").addEventListener("change", (e) => { settings.smoothScaling = e.target.checked; updateDisplaySize(); saveSettings(); });
+      $("rng-opacity").addEventListener("input", (e) => { settings.holoOpacity = Number(e.target.value) / 100; refreshSettingsUI(); applyHoloOpacity(); saveSettings(); });
+      $("btn-mode-free").addEventListener("click", () => {
+        if (!settings.taskbarOnlyMode) return;
+        settings.taskbarOnlyMode = false; refreshSettingsUI(); updateStatusUI(currentState); saveSettings();
+        say("화면 전체 자유 이동 모드 ON! ★", 3800);
+      });
+      $("btn-mode-bottom").addEventListener("click", () => {
+        if (settings.taskbarOnlyMode) return;
+        settings.taskbarOnlyMode = true; petY = getFloorY();
+        if (currentState === "move_up" || currentState === "move_down" || currentState === "boost") {
+          setState(Math.random() < 0.5 ? "walk_left" : "walk_right", randInt(65, 115));
+        }
+        updatePetPositionDom(); refreshSettingsUI(); updateStatusUI(currentState); saveSettings();
+        say("화면 하단 위 전용 모드 ON! ♪", 3800);
+      });
+      $("bg-theme-btns").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-theme]");
+        if (!btn) return;
+        settings.bgTheme = btn.dataset.theme; applyBackgroundTheme(); saveSettings();
+      });
+      $("rng-speed").addEventListener("input", (e) => { settings.moveSpeed = Number(e.target.value); refreshSettingsUI(); saveSettings(); });
+
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("파일을 읽는 중 오류가 발생했습니다."));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function handleSpriteUpload(kind, file) {
+        if (!file) return;
+        showSettingsAlert("이미지 분석 및 전 동작 크기 일관화 처리 중... 잠시만 기다려 주세요!", false);
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          const storedRaw = (await StorageHelper.get("rawImages")) || {};
+          const rawImages = { ...storedRaw, ...memoryRawImages };
+          if (kind === "main") rawImages.mainDataUrl = dataUrl; else rawImages.grabDataUrl = dataUrl;
+          memoryRawImages = rawImages;
+          await StorageHelper.set("rawImages", rawImages);
+
+          if (!rawImages.mainDataUrl) {
+            showSettingsAlert("바둥거림 이미지가 준비되었습니다! 이제 [1. 기본 시트 불러오기]도 선택해 주세요.", false);
+            return;
+          }
+
+          const builtAtlas = await SpriteProcessor.buildUnifiedAtlas(rawImages.mainDataUrl, rawImages.grabDataUrl || null);
+          await StorageHelper.set("atlas", builtAtlas);
+          await applyAtlas(builtAtlas);
+          refreshSettingsUI();
+          showSettingsAlert("완료! 모든 모션의 머핀 본체 크기가 일관되게 통일되어 브라우저에 자동 저장되었습니다 ★", false);
+          say("스프라이트 크기 통일 완료! 어느 동작을 해도 크기가 완벽하게 똑같아요 ★", 4800);
+        } catch (err) {
+          showSettingsAlert(`처리 실패: ${err.message}`, true);
+        }
+      }
+
+      $("btn-upload-main").addEventListener("click", () => $("file-main").click());
+      $("btn-upload-grab").addEventListener("click", () => $("file-grab").click());
+      $("file-main").addEventListener("change", (e) => { handleSpriteUpload("main", e.target.files[0]); e.target.value = ""; });
+      $("file-grab").addEventListener("change", (e) => { handleSpriteUpload("grab", e.target.files[0]); e.target.value = ""; });
+
+      $("btn-clear-sprites").addEventListener("click", async () => {
+        memoryRawImages = {};
+        await StorageHelper.remove("rawImages");
+        await StorageHelper.remove("atlas");
+        await applyAtlas(null);
+        refreshSettingsUI();
+        showSettingsAlert("등록된 스프라이트를 초기화했습니다.", false);
+      });
+
+      $("btn-test-key").addEventListener("click", async () => {
+        const btn = $("btn-test-key"), key = $("inp-apikey").value.trim();
+        if (!key) { showSettingsAlert("API 키가 비어 있습니다. AIza 또는 AQ. 로 시작하는 키를 입력해 주세요.", true); return; }
+        btn.disabled = true; btn.textContent = "홀로그램 통신 테스트 중...";
+        const res = await GeminiClient.sendRequest(key, "연결 테스트입니다. '연결 성공!'이라고만 짧게 답해 주세요.", [], false);
+        btn.disabled = false; btn.textContent = "1. API 키 연결 테스트";
+        if (res.ok) { settings.activeModel = res.model; showSettingsAlert(`연결 성공! (사용 모델: ${res.model})\n머핀 응답: ${res.text}`, false); }
+        else showSettingsAlert(`연결에 실패했습니다.\n\n${res.text}`, true);
+      });
+
+      $("btn-save-key").addEventListener("click", () => {
+        const rawKey = $("inp-apikey").value.trim();
+        const isValid = !rawKey || ((rawKey.startsWith("AIza") || rawKey.startsWith("AQ.")) && rawKey.length >= 30);
+        if (!isValid) { showSettingsAlert("올바른 Gemini API 키(AIza 또는 AQ.로 시작)인지 다시 확인해 주세요!", true); return; }
+        settings.apiKey = rawKey; saveSettings(); refreshAiBadge();
+        showSettingsAlert("API 키가 내 브라우저에 안전하게 저장되었습니다!", false);
+        if (rawKey) say("API 키 연결 완료! 이제 무엇이든 물어보세요 ★", 4500);
+        else say("API 키가 비워져 기본 대화 모드로 전환되었어요.", 3500);
+      });
+
+      // =================================================================
+      // 9. 앱 시작 초기화
+      // =================================================================
+      async function applyAtlas(newAtlas) {
+        if (!newAtlas || !newAtlas.atlasDataUrl) { atlasMeta = null; atlasImg = null; updateDisplaySize(); return; }
+        atlasMeta = newAtlas;
+        atlasImg = await SpriteProcessor.loadImageFromDataUrl(newAtlas.atlasDataUrl);
+        updateDisplaySize();
+      }
+
+      window.addEventListener("resize", () => {
+        if (!isPipActive()) { clampPetInStage(); updatePetPositionDom(); }
+      });
+
+      async function init() {
+        const savedSettings = await StorageHelper.get("settings");
+        if (savedSettings) settings = { ...DEFAULT_SETTINGS, ...savedSettings };
+        const savedRaw = await StorageHelper.get("rawImages");
+        if (savedRaw) memoryRawImages = savedRaw;
+        const savedAtlas = await StorageHelper.get("atlas");
+
+        applyBackgroundTheme();
+        applyHoloOpacity();
+        refreshAiBadge();
+        if (savedAtlas) await applyAtlas(savedAtlas); else updateDisplaySize();
+
+        petX = Math.max(20, window.innerWidth / 2 - displayW / 2);
+        petY = settings.taskbarOnlyMode ? getFloorY() : Math.max(40, window.innerHeight / 2 - displayH / 2);
+        clampPetInStage();
+        updatePetPositionDom();
+
+        setState("wave", 55);
+        restartAnimTimer(PetConfig.AnimationIntervalMs);
+        setInterval(onBehaviorTick, PetConfig.TickIntervalMs);
+
+        if (atlasMeta) say("웹 에디션 v2.8 출동! [항상 위 미니 창 띄우기]를 눌러 보세요 ★", 5000);
+        else say("웹 에디션 v2.8 접속 성공! [설정]에서 머핀 이미지를 등록하고 미니 창을 띄워 보세요 ★", 6000);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
